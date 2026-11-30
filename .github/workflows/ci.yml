@@ -42,7 +42,10 @@ jobs:
           cache: maven
       - run: mvn -B package -DskipTests
       - name: jpackage
-        run: jpackage --type app-image --name SimuladorSO --input target/libs --main-jar simulador-so.jar --main-class pe.uni.so.Lanzador --dest dist
+        shell: pwsh
+        run: |
+          $version = mvn -B -q help:evaluate "-Dexpression=project.version" -DforceStdout
+          jpackage --type app-image --name SimuladorSO --app-version $version --vendor "UNI - SW407" --input target/libs --main-jar simulador-so.jar --main-class pe.uni.so.Lanzador --dest dist
       - uses: actions/upload-artifact@v4
         with:
           name: SimuladorSO-windows

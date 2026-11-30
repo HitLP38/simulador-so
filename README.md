@@ -1,10 +1,14 @@
 # Simulador de Sistema Operativo — SW407 (UNI, 2026-2)
 
-Simulador de gestión de **procesos, memoria y dispositivos de E/S** para el Trabajo Final de Sistemas Operativos. Motor en Java 17 puro (sin interfaz) e interfaz en JavaFX con CSS.
+Simulador de gestión de **procesos, memoria y dispositivos de E/S** para el Trabajo Final de Sistemas Operativos (docente Carlos Nelson Ramos Montes). Motor en Java 17 puro, sin dependencias de la interfaz, e interfaz en JavaFX con CSS. Versión **1.0.0**.
 
 | Seguimiento | Documentos |
 | --- | --- |
 | [Notion — requisitos, pruebas y decisiones](https://app.notion.com/p/4022a793ea1981769170d354d72d1722) | [Drive — proyecto final](https://drive.google.com/drive/folders/1Whkfyop0zoCWvsbbNxIhk6anHhCM3zdJ) |
+
+## Ejecutable para Windows
+
+Cada push a `main` genera el ejecutable en GitHub Actions: en la pestaña **Actions**, abrir la última ejecución de **CI** y descargar el artefacto **`SimuladorSO-windows`**. Al descomprimirlo, `SimuladorSO\SimuladorSO.exe` abre el simulador; no necesita Java instalado, porque `jpackage` incluye su propio entorno de ejecución.
 
 ## Requisitos para compilar
 
@@ -18,28 +22,54 @@ Simulador de gestión de **procesos, memoria y dispositivos de E/S** para el Tra
 | `mvn verify` | Compila y corre todas las pruebas (JUnit 5) |
 | `mvn javafx:run` | Abre la interfaz |
 | `mvn package` | Genera `target/libs/simulador-so.jar` con sus dependencias |
-| `jpackage --type app-image --name SimuladorSO --input target/libs --main-jar simulador-so.jar --main-class pe.uni.so.Lanzador --dest dist` | Genera `dist/SimuladorSO/SimuladorSO.exe` |
+| `jpackage --type app-image --name SimuladorSO --app-version 1.0.0 --input target/libs --main-jar simulador-so.jar --main-class pe.uni.so.Lanzador --dest dist` | Genera `dist/SimuladorSO/SimuladorSO.exe` |
 | `python herramientas/trazabilidad.py target/surefire-reports` | Matriz requisito → pruebas → estado |
 
-GitHub Actions corre `mvn verify` y la matriz de trazabilidad en cada push y PR, y genera el `.exe` de Windows en cada push a `main` (artefacto `SimuladorSO-windows`).
+GitHub Actions corre `mvn verify` y la matriz de trazabilidad en cada push y PR, y genera el `.exe` en cada push a `main` (o a pedido, con *Run workflow*).
+
+## Uso rápido
+
+1. **Gestor de máquinas** (ventana inicial, al estilo de VirtualBox): elegir o crear una máquina (RAM, tamaño de página, velocidad de CPU, política, quantum, grado de multiprogramación, estrategia de asignación, carga total o bajo demanda, reemplazo FIFO/LRU, dispositivos y semilla) y pulsar **Iniciar**.
+2. **Carga**: lote oficial de 20 procesos o N procesos aleatorios con semilla.
+3. **Ventana de la máquina**: arena con el flujo del diagrama «Ingreso de un proceso», panel lateral (PCB y propiedades), panel inferior «Eventos y E/S» y línea de tiempo para volver a cualquier instante. Vistas: Procesos y Gantt, Memoria, Entrada/salida e Interrupciones.
+
+| Tecla | Acción |
+| --- | --- |
+| Espacio | Reproducir o pausar |
+| → / ← | Avanzar o retroceder un tick |
+| Inicio / Fin | Reiniciar en t = 0 / correr hasta el final |
+| P / G | Ingresar un proceso / generar N procesos en plena corrida |
+| E | Provocar un error (E01–E03) en el proceso que tiene la CPU |
+| C | Comparar configuraciones (políticas y estrategias, con exportación a CSV) |
+| F | Ajustar la arena a la ventana |
 
 ## Estructura
 
 ```text
 src/main/java/pe/uni/so/
-  procesos/        Estado (5 estados, 6 transiciones), Pcb, CampoPcb (22 campos en memoria), Colas
-  motor/           Kernel (tick a tick, los 5 momentos a–e de invocación del planificador), Momento, Modo;
-                   Instantanea (foto inmutable por tick), ObservadorTick (Observer), ColorEstado
-  planificacion/   PoliticaPlanificacion (Strategy): Fcfs, Sjf, Srtf, Prioridad, RoundRobin; SimuladorCpu
-  memoria/         EspacioProceso (segmentos y direcciones lógicas), EstrategiaAsignacion (Strategy): primer, mejor y peor ajuste; MapaBits
-  interrupciones/  TipoInterrupcion (tabla de vectores), ControladorInterrupciones (PIC)
-  es/              Dispositivo, SolicitudES, GestorES, AccionTeclado (señal de teclado)
-  aleatorio/       Lcg (generador con semilla), Ecuaciones
+  Lanzador         Punto de entrada del .exe (abre ui.App)
+  procesos/        Estado (5 estados, 6 transiciones), Pcb, CampoPcb (22 campos), Colas, CreadorProcesos,
+                   PedidoES, CodigoError (E01–E04), ModuloErrores (ecuación 7: 0,5 % del acumulado)
+  planificacion/   PoliticaPlanificacion (Strategy): Fcfs, Sjf, Srtf, Prioridad, RoundRobin; Despachador,
+                   SimuladorCpu, Metricas, PlanificadorLargoPlazo, PlanificadorMedianoPlazo
+  motor/           Kernel (tick a tick, momentos a–e), Instantanea (foto inmutable por tick), ObservadorTick,
+                   Momento, Modo, ColorEstado
+  memoria/         EspacioProceso (4 segmentos), EstrategiaAsignacion (primer, mejor y peor ajuste), MapaBits,
+                   Mmu, TablaPaginas, GestorMemoria (paginación bajo demanda, cuotas, reemplazo FIFO/LRU), PoliticaFisica
+  interrupciones/  TipoInterrupcion (IVT: hardware, software y excepciones), ControladorInterrupciones (PIC 8259)
+  es/              Dispositivo, SolicitudES (bloque de petición), GestorES, AccionTeclado, VelocidadDispositivo
+  aleatorio/       Lcg (generador con semilla), Ecuaciones (1 a 8)
+  configuracion/   Configuracion (máquina), Maquina, RepositorioMaquinas, GestorMaquinas, FormularioMaquina
+  sesion/          SesionSimulacion (historial y línea de tiempo), PlanCarga, registros de procesos y de E/S,
+                   TablaVectores, TraductorDirecciones, geometría y animación de la arena (sin JavaFX)
+  comparador/      Comparador, Resultado, Columna, OpcionesComparacion, ExportadorCsv
   excepciones/     Errores propios del simulador
-  ui/              App JavaFX + estilos.css
+  ui/              App, gestor de máquinas, VentanaMaquina, vistas, diálogos y estilos (tema claro y oscuro)
 src/test/java/     Pruebas: ejercicios del profesor, requisitos e invariantes
 herramientas/      trazabilidad.py
 ```
+
+La interfaz solo lee `Instantanea`; el motor no importa nada de `ui` ni de JavaFX.
 
 ## Reglas del equipo
 
@@ -49,7 +79,14 @@ herramientas/      trazabilidad.py
 4. El motor no importa nada de `ui` ni de JavaFX.
 5. `main` solo recibe merges desde `develop` con todas las pruebas en verde.
 
-## Estado al 30/10/2026
+## Estado al 30/11/2026 — versión 1.0.0
 
-Fases 2 y 3 en `develop` (PR #1 a #11): procesos sin E/S (estados, PCB de 22 campos, colas, las 4 políticas en contexto expropiativo y no expropiativo, despachador con bit de modo, largo y mediano plazo, `Kernel` con los 5 momentos) y E/S con interrupciones (PIC con IRR/IMR/ISR, llamada 0x80 con bloque de petición, gestor de E/S con cola FIFO por dispositivo e IRQ de fin, señal de teclado con E04). Pruebas: taller 2026-2 parte 1 ej. 8 y parte 2 ej. 2, 4, 5, 9, 10 b, 11, 16, 17, 20, 21, 22, 23, 24, 26 y 27; EP 25-1 preg. 6; EP 26-1 preg. 21; PC2 25-2 preg. 3; PC2 26-1 preg. 22; PC3 25-I preg. 2. Siguiente: Fase 4, memoria.
+Funcionalidad completa en `develop` (PR #1 a #28) con **293 pruebas** automáticas en verde:
 
+- **Procesos y planificación:** 5 estados, PCB de 22 campos, FCFS, SJF, SRTF, Prioridad y Round Robin, largo plazo con grado de multiprogramación, los 5 momentos del planificador, métricas y diagrama de Gantt.
+- **Memoria:** paginación segmentada, primer, mejor y peor ajuste sobre un mapa de bits, MMU con protección, carga total o bajo demanda con cuotas proporcionales y reemplazo local FIFO/LRU, traductor de direcciones.
+- **E/S e interrupciones:** cinco dispositivos con cola FIFO, PIC 8259 (IRR, IMR, ISR, EOI), llamada 0x80, señal de teclado (E04), transferencia DMA al búfer del proceso al cerrar cada E/S (bits R y M, fallos de página bajo demanda).
+- **Errores:** módulo de errores con la ecuación 7 (un proceso errado por cada 200 del acumulado: 5 en una corrida de 1000) y excepciones 0x00, 0x06 y 0x0D; inyección manual para la demostración.
+- **Interfaz:** gestor de máquinas, arena animada, línea de tiempo con re-simulación determinista, ingreso de procesos en plena corrida (hasta 1000), comparador de políticas y estrategias con exportación a CSV.
+
+Limitaciones conocidas: el planificador de mediano plazo (suspensión y swap) tiene pruebas propias, pero el `Kernel` no lo invoca durante la simulación; con búferes de 512 B y páginas de 32 KiB o más, la DMA produce un único fallo de página por proceso, por lo que FIFO y LRU no se distinguen en la corrida automática.
