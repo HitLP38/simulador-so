@@ -3,7 +3,7 @@ package pe.uni.so.planificacion;
 import java.util.List;
 import pe.uni.so.procesos.Pcb;
 
-/** Round Robin: cola circular; el quantum se puede cambiar en plena simulación [P7]. */
+/** Round Robin: cola circular con quantum modificable durante la simulación. Requisito: P7. */
 public class RoundRobin implements PoliticaPlanificacion {
     private int quantum;
 

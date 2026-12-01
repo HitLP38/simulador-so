@@ -4,16 +4,17 @@ import java.util.List;
 import pe.uni.so.procesos.Pcb;
 
 /**
- * [P5][P7] Patrón Strategy (LP2 S05): cada política de corto plazo es un objeto
- * intercambiable. El planificador no cambia al agregar una política nueva.
+ * Política de planificación de corto plazo (patrón Strategy): cada política es intercambiable sin modificar
+ * el Kernel.
+ * Requisito: P5, P7.
  */
 public interface PoliticaPlanificacion {
     String nombre();
 
-    /** Elige (sin quitar) el siguiente proceso de la cola de listos. */
+    /** Elige, sin quitarlo, el siguiente proceso de la cola de listos. */
     Pcb elegir(List<Pcb> listos);
 
-    /** Momentos b, c y d (Sesión 6): ¿el candidato quita la CPU al actual? */
+    /** Indica si el candidato quita la CPU al proceso actual (momentos b, c y d). */
     default boolean expropia(Pcb candidato, Pcb actual) { return false; }
 
     /** Quantum en unidades de tiempo; sin límite salvo en Round Robin. */

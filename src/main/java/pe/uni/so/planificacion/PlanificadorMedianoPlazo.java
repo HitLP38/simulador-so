@@ -4,9 +4,10 @@ import pe.uni.so.excepciones.EventoInvalidoException;
 import pe.uni.so.procesos.Pcb;
 
 /**
- * [P5] Planificador de mediano plazo: suspende (swap-out) un proceso Listo o Bloqueado para
- * liberar memoria y lo reincorpora (swap-in) cuando vuelve a caber (taller 2026-2, ej. 16 b y c).
- * La suspensión es un atributo del proceso, no un sexto estado (decisión 8).
+ * Planificador de mediano plazo: suspende (swap-out) un proceso Listo o Bloqueado para liberar memoria y lo
+ * reincorpora (swap-in) cuando vuelve a caber. La suspensión es un atributo del proceso, no un estado
+ * adicional.
+ * Requisito: P5.
  */
 public class PlanificadorMedianoPlazo {
     private final PlanificadorLargoPlazo memoria;

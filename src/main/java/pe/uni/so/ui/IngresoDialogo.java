@@ -22,18 +22,18 @@ import pe.uni.so.sesion.PlanCarga;
 import pe.uni.so.sesion.SesionSimulacion;
 
 /**
- * [P14][P18] Diálogos para ingresar procesos con la simulación en curso: «+ Proceso» (un proceso
- * que ingresa el usuario) y «Generar N» (procesos aleatorios que crea el SO). Solo piden números
- * dentro de sus rangos; la sesión valida el resto.
+ * Diálogos para ingresar procesos con la simulación en curso: «+ Proceso» (ingresado por el usuario) y
+ * «Generar N» (procesos aleatorios). Solo piden números dentro de su rango; la sesión valida el resto.
+ * Requisito: P14, P18.
  */
 final class IngresoDialogo {
 
-    /** Datos de un proceso manual: llegada (tick), ráfaga, ejecutable en KiB y prioridad. */
+    /** Datos de un proceso manual: llegada, ráfaga, ejecutable (KiB) y prioridad. */
     record Datos(int llegada, int burst, int kib, int prioridad) {}
 
     private IngresoDialogo() {}
 
-    /** Pide un proceso manual que llega desde el instante {@code t} (por defecto, el tick siguiente). */
+    /** Pide un proceso manual que llega desde el instante {@code t}. */
     static Optional<Datos> proceso(Window duenio, int t) {
         Dialog<Datos> d = base(duenio, "Ingresar proceso", "El proceso entra por «Ingresado por usuario» en su instante de llegada.");
         Spinner<Integer> llegada = spinner(t, SesionSimulacion.LIMITE_TICKS, t + 1);
@@ -52,7 +52,7 @@ final class IngresoDialogo {
         return d.showAndWait();
     }
 
-    /** Pide cuántos procesos aleatorios generar (1 a {@link SesionSimulacion#MAX_GENERAR}). */
+    /** Pide la cantidad de procesos aleatorios (1 a {@link SesionSimulacion#MAX_GENERAR}). */
     static Optional<Integer> generar(Window duenio) {
         Dialog<Integer> d = base(duenio, "Generar procesos", "El SO crea N procesos aleatorios (ecuación 8) que llegan desde el tick siguiente.");
         Spinner<Integer> n = spinner(1, SesionSimulacion.MAX_GENERAR, 10);
@@ -66,8 +66,8 @@ final class IngresoDialogo {
     }
 
     /**
-     * [P9] «Provocar error»: elige el código (E01–E03) con el que fallará el proceso {@code pid}, que
-     * tiene la CPU, al ejecutar su próxima instrucción.
+     * Pide el código (E01–E03) con el que fallará el proceso {@code pid} en su próxima instrucción.
+     * Requisito: P9.
      */
     static Optional<CodigoError> provocarError(Window duenio, int pid) {
         Dialog<CodigoError> d = base(duenio, "Provocar error", "P" + pid + " tiene la CPU: su próxima instrucción provocará la excepción "
@@ -83,8 +83,8 @@ final class IngresoDialogo {
         grupo.selectToggle(grupo.getToggles().get(0));
         opciones.setPadding(new Insets(12));
         d.getDialogPane().setContent(opciones);
-        d.getDialogPane().setPrefWidth(460);                    // la nota se ajusta en vez de ensanchar el diálogo
-        d.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);   // alto según la nota ya ajustada: los botones no tapan E03
+        d.getDialogPane().setPrefWidth(460);                    // la nota se ajusta en lugar de ensanchar el diálogo
+        d.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);   // alto según la nota ajustada, para que los botones no la tapen
         ButtonType ok = d.getDialogPane().getButtonTypes().get(0);
         d.setResultConverter(b -> b == ok && grupo.getSelectedToggle() != null ? (CodigoError) grupo.getSelectedToggle().getUserData() : null);
         return d.showAndWait();
@@ -131,14 +131,14 @@ final class IngresoDialogo {
         });
         Spinner<Integer> s = new Spinner<>(f);
         s.setEditable(true);
-        String digitos = "\\d{0," + String.valueOf(max).length() + "}";      // tantas cifras como el máximo (semilla: 10)
+        String digitos = "\\d{0," + String.valueOf(max).length() + "}";      // tantas cifras como el máximo
         s.getEditor().setTextFormatter(new TextFormatter<String>(c -> c.getControlNewText().matches(digitos) ? c : null));
         s.focusedProperty().addListener((o, a, enfocado) -> { if (!enfocado) valor(s); });
         s.setPrefWidth(140);
         return s;
     }
 
-    /** Lleva al spinner lo escrito en su editor (acotado a su rango) y devuelve el valor. */
+    /** Aplica al spinner el texto escrito, acotado a su rango, y devuelve el valor. */
     static int valor(Spinner<Integer> s) {
         SpinnerValueFactory.IntegerSpinnerValueFactory f = (SpinnerValueFactory.IntegerSpinnerValueFactory) s.getValueFactory();
         f.setValue(f.getConverter().fromString(s.getEditor().getText()));

@@ -50,8 +50,8 @@ class VistaESInterrupcionesTest {
         assertEquals(11, f.stream().filter(TablaVectores.Fila::generada).count());         // 5 dispositivos + TIMER + int 0x80 + 3 excepciones (P9) + fallo de página (E7)
         assertTrue(timer.generada());
         assertTrue(TablaVectores.de(TipoInterrupcion.LLAMADA_SISTEMA).generada());          // cada pedido de E/S (momento a)
-        assertTrue(TablaVectores.de(TipoInterrupcion.DIVISION_CERO).generada());           // [P9] módulo de errores (E02)
-        assertTrue(fallo.generada());                                                       // [E7] bajo demanda, por la DMA
+        assertTrue(TablaVectores.de(TipoInterrupcion.DIVISION_CERO).generada());           // módulo de errores (E02)
+        assertTrue(fallo.generada());                                                       // bajo demanda, por la DMA
         assertTrue(f.stream().allMatch(x -> !x.rutina().isBlank()));
     }
 

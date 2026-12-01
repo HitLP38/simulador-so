@@ -18,8 +18,8 @@ import pe.uni.so.excepciones.ParametroInvalidoException;
 import pe.uni.so.memoria.Reemplazo;
 
 /**
- * [G5] Máquina simulada con nombre, como una máquina virtual. Se guarda en un archivo de texto
- * clave=valor (sin base de datos) y se vuelve a leer validando cada valor.
+ * Máquina simulada con nombre. Se guarda en un archivo de texto clave=valor y se valida cada valor al leerla.
+ * Requisito: G5.
  */
 public record Maquina(String nombre, Configuracion configuracion) {
 
@@ -38,16 +38,15 @@ public record Maquina(String nombre, Configuracion configuracion) {
 
     public boolean esPorDefecto() { return nombre.equals(NOMBRE_POR_DEFECTO); }
 
-    /** La misma máquina con otro nombre (para clonar). */
+    /** Copia de la máquina con otro nombre. */
     public Maquina conNombre(String otro) { return new Maquina(otro, configuracion); }
 
-    /** Crea o reemplaza el archivo de la máquina (editar). */
+    /** Crea o reemplaza el archivo de la máquina. */
     public void escribir(Path archivo) throws IOException { escribir(archivo, false); }
 
     /**
-     * Escribe la máquina. Con {@code soloSiNoExiste} el archivo se crea de forma exclusiva
-     * (CREATE_NEW): si otro ya lo creó, lanza {@link java.nio.file.FileAlreadyExistsException}
-     * en vez de sobrescribirlo.
+     * Escribe la máquina. Con {@code soloSiNoExiste} el archivo se crea de forma exclusiva y, si ya existe,
+     * lanza {@link java.nio.file.FileAlreadyExistsException}.
      */
     public void escribir(Path archivo, boolean soloSiNoExiste) throws IOException {
         Configuracion c = configuracion;

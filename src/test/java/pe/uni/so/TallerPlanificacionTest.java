@@ -8,7 +8,9 @@ import org.junit.jupiter.api.Test;
 import pe.uni.so.planificacion.*;
 import pe.uni.so.procesos.Pcb;
 
-/** Capa TEORÍA: el motor debe dar exactamente las soluciones del taller 2026-2 (parte 2). */
+/**
+ * Pruebas de planificación: el motor debe reproducir exactamente los resultados esperados de cada ejercicio.
+ */
 class TallerPlanificacionTest {
     private static final double D = 0.01;
 

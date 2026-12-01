@@ -27,20 +27,19 @@ import pe.uni.so.sesion.MapaEstados.Sala;
 import pe.uni.so.sesion.Vista;
 
 /**
- * [G5] Lienzo central: la arena del kernel con el flujo «Ingreso de un proceso» del curso. Salas
- * con baldosas y borde luminoso, pasillos, la cola de procesos, el recuadro de planificación, la
- * puerta de E/S (el detalle está en {@link PanelEventos}) y, con prioridades, los 5 carriles de
- * listos con su mapa de bits. Las fichas
- * caminan por los pasillos al cambiar de sala, con estela. Rueda = zoom al cursor, arrastrar =
- * mover, doble clic = ajustar, clic en una ficha = elegir el proceso. La geometría la da
- * {@link MapaEstados} y el movimiento {@link AnimacionArena}; aquí solo se dibuja.
+ * Lienzo central con la arena del kernel: salas, pasillos, cola de procesos, módulo de planificación, puerta
+ * de E/S y, con prioridades, los carriles de listos con su mapa de bits. Las fichas recorren los pasillos al
+ * cambiar de sala.
+ * Controles: rueda para zoom al cursor, arrastre para mover, doble clic para ajustar y clic en una ficha para
+ * elegir el proceso. La geometría proviene de {@link MapaEstados} y el movimiento de {@link AnimacionArena}.
+ * Requisito: G5.
  */
 final class LienzoMapa extends Pane {
 
     private static final Color SELECCION = Color.web("#22d3ee"), EXPROPIADO = Color.web("#b39dff"), MARCA = Color.web("#fde047");
     private static final double UMBRAL_ARRASTRE = 4, APAGAR_DESTELLO = 1.1;   // destello perdido por segundo
     private static final String MONO = "Consolas";
-    /** Largo de la ruta más larga más un margen: al reproducir, cada recorrido cabe en un tick. */
+    /** Longitud de la ruta más larga con margen, para que cada recorrido quepa en un tick. */
     private static final double RECORRIDO_POR_TICK = 900;
 
     private final Canvas canvas = new Canvas();
@@ -82,7 +81,7 @@ final class LienzoMapa extends Pane {
         this.alCambiarZoom = alCambiarZoom;
         getStyleClass().add("lienzo");
         getChildren().add(canvas);
-        canvas.setManaged(false);                                           // el canvas no fija el tamaño del panel: puede encogerse
+        canvas.setManaged(false);                                           // el canvas no fija el tamaño del panel
         canvas.widthProperty().bind(widthProperty());
         canvas.heightProperty().bind(heightProperty());
         canvas.widthProperty().addListener((o, a, v) -> alCambiarTamano());
@@ -126,9 +125,8 @@ final class LienzoMapa extends Pane {
     Camara camara() { return camara; }
 
     /**
-     * Proceso bajo el punto (mx, my) del mundo, con el tamaño con que se dibuja cada ficha (la
-     * miniatura del origen es más chica que la de la CPU). Los que esperan tras la puerta de E/S
-     * no se dibujan y no se pueden elegir; gana la ficha dibujada encima.
+     * Proceso bajo el punto (mx, my) del mundo, según el tamaño con que se dibuja cada ficha. Los procesos
+     * bloqueados no se pueden elegir.
      */
     private int pidEn(double mx, double my) {
         java.util.List<AnimacionArena.Sprite> lista = new java.util.ArrayList<>(animacion.sprites());
@@ -144,7 +142,7 @@ final class LienzoMapa extends Pane {
         return Instantanea.NINGUNO;
     }
 
-    /** Muestra una foto: si es la siguiente, las fichas caminan; si no, se colocan. */
+    /** Muestra una foto: si es consecutiva las fichas caminan; si no, se colocan. */
     void mostrar(Instantanea nueva) {
         MapaEstados.Diagrama d = MapaEstados.de(nueva, politica);
         boolean primera = diagrama == null;
@@ -157,7 +155,7 @@ final class LienzoMapa extends Pane {
         sucio = true;
     }
 
-    /** Ajusta la rapidez de las fichas a la velocidad de reproducción (ticks por segundo). */
+    /** Ajusta la rapidez de las fichas a la velocidad de reproducción. */
     void velocidadReproduccion(int ticksPorSegundo) {
         animacion.velocidad(Math.max(AnimacionArena.VELOCIDAD_INICIAL, RECORRIDO_POR_TICK * ticksPorSegundo));
     }
@@ -172,13 +170,13 @@ final class LienzoMapa extends Pane {
         sucio = true;
     }
 
-    /** Detiene el ciclo de dibujo (al cerrar la ventana). */
+    /** Detiene el ciclo de dibujo. */
     void detener() {
         cuadros.stop();
-        App.temaClaro().removeListener(oyenteTema);                  // la propiedad global no retiene este lienzo
+        App.temaClaro().removeListener(oyenteTema);                  // la propiedad global no retiene el lienzo
     }
 
-    /** Encaja la arena en el lienzo (botón «Ajustar», doble clic o tecla F). */
+    /** Encaja la arena en el lienzo. */
     void ajustar() {
         ajusteAutomatico = true;
         if (diagrama == null) return;
@@ -199,7 +197,7 @@ final class LienzoMapa extends Pane {
         sucio = true;
     }
 
-    // ---------------------------------------------------------------- dibujo
+    // Dibujo
 
     private void redibujar() {
         Paleta p = Paleta.de(App.temaClaro().get());
@@ -226,7 +224,7 @@ final class LienzoMapa extends Pane {
         contenidoSalas(g, p);
         for (AnimacionArena.Sprite s : animacion.sprites())
             diagrama.ficha(s.pid()).ifPresent(f -> ficha(g, p, f, s));
-        for (MapaEstados.SalaDibujo s : diagrama.salas())                  // «+N» encima de las fichas apiladas
+        for (MapaEstados.SalaDibujo s : diagrama.salas())                  // «+N» sobre las fichas apiladas
             if (s.exceso() > 0) {
                 Rect r = s.rect();
                 etiqueta(g, p, "+" + s.exceso() + " más", r.x() + r.ancho() - 10, r.y() + r.alto() - 14, Color.web(s.sala().acento));
@@ -245,7 +243,7 @@ final class LienzoMapa extends Pane {
         g.strokeRoundRect(r.x(), r.y(), r.ancho(), r.alto(), 16, 16);
     }
 
-    /** Recuadro punteado que agrupa planificar y otorgar CPU, como en el diagrama del curso. */
+    /** Recuadro del módulo de planificación (planificar y otorgar CPU). */
     private static void grupoPlanificacion(GraphicsContext g, Paleta p) {
         Rect r = MapaEstados.GRUPO_PLANIFICACION;
         g.setStroke(p.grupo());
@@ -285,7 +283,7 @@ final class LienzoMapa extends Pane {
             texto(g, Integer.toString(s.cantidad()), r.x() + r.ancho() - 10, r.y() + 14, acento, 12, FontWeight.BOLD, TextAlignment.RIGHT);
     }
 
-    /** Lo que cada sala muestra además de sus fichas. */
+    /** Contenido de cada sala además de sus fichas. */
     private void contenidoSalas(GraphicsContext g, Paleta p) {
         MapaEstados.Cpu c = diagrama.cpu();
         Rect usuario = MapaEstados.rect(Sala.ORIGEN_USUARIO);
@@ -309,7 +307,7 @@ final class LienzoMapa extends Pane {
         texto(g, c.politica(), pl.x() + pl.ancho() / 2, pl.y() + pl.alto() - 16, p.texto(), 10, FontWeight.BOLD, TextAlignment.CENTER);
         texto(g, "despachos " + c.despachos(), ot.x() + ot.ancho() / 2, ot.y() + ot.alto() - 16, p.texto(), 10, FontWeight.BOLD, TextAlignment.CENTER);
 
-        boolean kernel = c.modo().equals("KERNEL");                          // chip del modo de la CPU
+        boolean kernel = c.modo().equals("KERNEL");                          // indicador del modo de la CPU
         Color chip = kernel ? Color.web("#7C5CFF") : Color.web("#2FA84F");
         g.setFill(chip.deriveColor(0, 1, 1, 0.25));
         g.fillRoundRect(cpu.x() + 10, cpu.y() + 40, 76, 18, 9, 9);
@@ -347,7 +345,7 @@ final class LienzoMapa extends Pane {
         }
 
         diagrama.fichas().stream().filter(MapaEstados.Ficha::siguiente).findFirst().ifPresent(f -> {
-            double x = f.destino().x(), y = f.destino().y();                // casilla dorada: el que elegiría el planificador
+            double x = f.destino().x(), y = f.destino().y();                // casilla dorada: el proceso que elegiría el planificador
             g.setFill(p.fondoOro());
             g.fillRoundRect(x - 29, y - 22, 58, 44, 16, 16);
             brillo(g, p.oro(), 1.6, 1, () -> g.strokeRoundRect(x - 29, y - 22, 58, 44, 16, 16));
@@ -388,7 +386,7 @@ final class LienzoMapa extends Pane {
         double w = cpu ? MapaEstados.FICHA_CPU_ANCHO : mini ? MapaEstados.FICHA_MINI_ANCHO : MapaEstados.FICHA_ANCHO;
         double h = cpu ? MapaEstados.FICHA_CPU_ALTO : mini ? MapaEstados.FICHA_MINI_ALTO : MapaEstados.FICHA_ALTO;
         if (!mini) {
-            g.setFill(p.sombra());                                           // sombra en el piso
+            g.setFill(p.sombra());                                           // sombra
             g.fillOval(x - 20, y + h / 2 - 2, 40, 9);
         }
         if (cpu) {                                                           // halo de la CPU
@@ -416,22 +414,20 @@ final class LienzoMapa extends Pane {
         g.setLineWidth(2);
         g.strokeOval(bx - 9, by - 9, 18, 18);
         texto(g, Integer.toString(f.prioridad()), bx, by + 1, p.texto(), 10, FontWeight.BOLD, TextAlignment.CENTER);
-        if (!f.insignias().isEmpty()) {                                      // marca (expropiado, fin de quantum, …)
+        if (!f.insignias().isEmpty()) {                                      // marca de estado (expropiado, fin de quantum, …)
             g.setFill(MARCA);
             g.fillOval(x - w / 2 - 3, y - h / 2 - 3, 8, 8);
         }
-        if (f.sala() == Sala.LISTOS && quieta)                               // ráfaga restante: lo que decide SJF/SRTF
+        if (f.sala() == Sala.LISTOS && quieta)                               // ráfaga restante
             texto(g, "rest " + f.restante(), x, y + h / 2 + 8, p.tenue(), 8.5, FontWeight.BOLD, TextAlignment.CENTER);
     }
 
-    // ---------------------------------------------------------------- utilidades de dibujo
+    // Utilidades de dibujo
 
     /**
-     * Traza con halo luminoso: primero el mismo trazo más ancho y transparente (el resplandor) y
-     * encima el trazo nítido. Imita el {@code shadowBlur} del diseño sin efectos de JavaFX, que en
-     * un canvas con zoom dejan manchas.
-     *
-     * @param intensidad 0 = sin halo, 1 = halo normal, &gt;1 = destello
+     * Trazo con halo: primero un trazo ancho y transparente y encima el trazo nítido, sin efectos de JavaFX
+     * que generan artefactos con zoom.
+     * @param intensidad 0 sin halo, 1 halo normal, mayor que 1 destello
      */
     private static void brillo(GraphicsContext g, Color c, double ancho, double intensidad, Runnable trazo) {
         if (intensidad > 0) {
@@ -469,7 +465,7 @@ final class LienzoMapa extends Pane {
         g.fillText(t, x, y);
     }
 
-    /** Baldosas en damero, como el piso de las salas del diseño. */
+    /** Baldosas en damero. */
     private static void baldosas(GraphicsContext g, Rect r, double lado, Color c1, Color c2) {
         for (double gx = r.x(); gx < r.x() + r.ancho(); gx += lado)
             for (double gy = r.y(); gy < r.y() + r.alto(); gy += lado) {
@@ -478,7 +474,7 @@ final class LienzoMapa extends Pane {
             }
     }
 
-    /** Trazado de rectángulo redondeado (para recortar con clip). */
+    /** Trazado de rectángulo redondeado para usar como recorte. */
     private static void redondeado(GraphicsContext g, double x, double y, double w, double h, double r) {
         g.beginPath();
         g.moveTo(x + r, y);

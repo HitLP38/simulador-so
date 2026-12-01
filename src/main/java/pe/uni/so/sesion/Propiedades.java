@@ -9,17 +9,18 @@ import pe.uni.so.motor.Instantanea;
 import pe.uni.so.procesos.Estado;
 
 /**
- * [G5][P16] Textos del panel de propiedades y de la barra de estado, calculados solo a partir
- * de una {@link Instantanea}. Sin JavaFX: el panel solo pinta estas filas.
+ * Textos del panel de propiedades y de la barra de estado, calculados a partir de una {@link Instantanea}.
+ * Independiente de JavaFX.
+ * Requisito: G5, P16.
  */
 public final class Propiedades {
 
     private Propiedades() {}
 
-    /** Una fila del panel, agrupada por sección. */
+    /** Fila del panel, agrupada por sección. */
     public record Fila(String grupo, String clave, String valor) {}
 
-    /** Propiedades de la máquina en el instante de la foto (nada seleccionado). */
+    /** Propiedades de la máquina en el instante de la foto. */
     public static List<Fila> deMaquina(Instantanea f) {
         exigir(f);
         List<Fila> filas = new ArrayList<>();
@@ -45,7 +46,7 @@ public final class Propiedades {
         return filas;
     }
 
-    /** Propiedades de un proceso: los campos de su PCB en la foto. */
+    /** Propiedades de un proceso: los campos de su PCB. */
     public static List<Fila> deProceso(Instantanea.Proceso p) {
         if (p == null) throw new ParametroInvalidoException("Falta el proceso");
         List<Fila> filas = new ArrayList<>();
@@ -69,15 +70,12 @@ public final class Propiedades {
     }
 
     /**
-     * Pestaña «Kernel»: lo que en la arena son módulos compactos. Señales (registros del PIC
-     * 8259), eventos varios (TIMER, expropiaciones, aborts), dispositivos y despachador.
+     * Pestaña «Kernel»: señales (PIC 8259), eventos varios (TIMER, expropiaciones, abortos), dispositivos y
+     * despachador.
      */
     public static List<Fila> deKernel(Instantanea f) { return deKernel(f, -1); }
 
-    /**
-     * @param finesDeQuantum interrupciones del TIMER por fin de quantum acumuladas hasta la foto
-     *                       ({@link SesionSimulacion#finesDeQuantum}), o -1 si no se conocen
-     */
+    /** @param finesDeQuantum fines de quantum acumulados hasta la foto, o -1 si no se conocen */
     public static List<Fila> deKernel(Instantanea f, int finesDeQuantum) {
         exigir(f);
         List<Fila> filas = new ArrayList<>();
@@ -98,7 +96,7 @@ public final class Propiedades {
         filas.add(new Fila("Eventos varios", "Aborts", aborts.isEmpty() ? "—" : aborts));
         for (Instantanea.FichaDispositivo d : f.dispositivos()) {
             String v = d.libre() ? "libre" : "atiende P" + d.atendiendo() + " (faltan " + d.restante() + ")";
-            List<Integer> esperan = d.cola().stream().filter(pid -> pid != d.atendiendo()).toList();   // el atendido no se repite
+            List<Integer> esperan = d.cola().stream().filter(pid -> pid != d.atendiendo()).toList();   // el proceso atendido no se repite
             if (!esperan.isEmpty()) v += " · cola " + pids(esperan);
             filas.add(new Fila("Cola de eventos E/S", nombre(d.dispositivo().name()), v));
         }
@@ -134,7 +132,7 @@ public final class Propiedades {
         return p.insignias().stream().sorted().map(Propiedades::insignia).collect(Collectors.joining(", "));
     }
 
-    /** Nombre legible de cada marca. */
+    /** Nombre legible de cada insignia. */
     public static String insignia(Instantanea.Insignia i) {
         return switch (i) {
             case EXPROPIADO -> "expropiado";

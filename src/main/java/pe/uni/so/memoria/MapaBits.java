@@ -6,7 +6,10 @@ import pe.uni.so.excepciones.EventoInvalidoException;
 import pe.uni.so.excepciones.MemoriaInsuficienteException;
 import pe.uni.so.excepciones.ParametroInvalidoException;
 
-/** [M5] Mapa de bits: un bit por marco de 2^n bytes. [I2][I5] bloques y desperdicio. */
+/**
+ * Mapa de bits: un bit por marco. Calcula bloques y desperdicio.
+ * Requisito: M5, I2, I5.
+ */
 public class MapaBits {
     public record Hueco(int inicio, int tamano) {}
 
@@ -15,16 +18,16 @@ public class MapaBits {
 
     public MapaBits(int marcos) { ocupado = new boolean[marcos]; }
 
-    /** [I2] El bloque debe ser potencia de 2 entre 32 KiB y 2 MiB. */
+    /** Valida que el bloque sea potencia de 2 entre 32 KiB y 2 MiB. */
     public static void validarBloque(long bytes) {
         if (bytes < 32 * 1024 || bytes > 2 * 1024 * 1024 || Long.bitCount(bytes) != 1)
             throw new ParametroInvalidoException("Bloque inválido: " + bytes + " B (potencia de 2 entre 32 KiB y 2 MiB)");
     }
 
-    /** [I3] Bloques que ocupa un segmento: techo(tamaño / bloque). */
+    /** Bloques que ocupa un segmento: ⌈tamaño / bloque⌉. */
     public static long bloques(long tamano, long bloque) { return (tamano + bloque - 1) / bloque; }
 
-    /** [I5] Fragmentación interna: espacio sin usar en el último bloque. */
+    /** Fragmentación interna: espacio sin usar en el último bloque. */
     public static long desperdicio(long tamano, long bloque) { return bloques(tamano, bloque) * bloque - tamano; }
 
     public List<Hueco> huecos() {
@@ -39,7 +42,7 @@ public class MapaBits {
         return lista;
     }
 
-    /** Marca k marcos contiguos en el hueco que elija la estrategia; devuelve el primer marco. */
+    /** Ocupa k marcos contiguos en el hueco elegido por la estrategia; devuelve el primer marco. */
     public int asignar(int k, EstrategiaAsignacion estrategia) {
         List<Hueco> huecos = huecos();
         var eleccion = estrategia.elegir(huecos.stream().map(Hueco::tamano).toList(), k);
@@ -50,7 +53,7 @@ public class MapaBits {
         return inicio;
     }
 
-    /** [M6] Marca como ocupados k marcos libres desde {@code inicio} (el hueco ya lo eligió una estrategia). */
+    /** Ocupa k marcos libres desde {@code inicio}. */
     public void ocupar(int inicio, int k) {
         if (inicio < 0 || k < 0 || (long) inicio + k > ocupado.length)
             throw new EventoInvalidoException("Rango de marcos fuera del mapa: " + k + " desde " + inicio);

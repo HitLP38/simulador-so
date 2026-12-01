@@ -35,10 +35,10 @@ import pe.uni.so.procesos.Pcb;
 import pe.uni.so.sesion.PlanCarga;
 
 /**
- * [P14][P17][P18] Ventana de carga, antes de iniciar la máquina: pestañas Lote oficial, Aleatoria
- * (N y semilla) y Manual (tabla que el usuario llena fila por fila). Al cambiar algo se valida la
- * carga contra la máquina («Iniciar» queda deshabilitado si no cabe) y se muestra cuántos
- * procesos pueden estar dentro a la vez.
+ * Ventana de carga previa al inicio de la máquina: lote oficial, carga aleatoria (N y semilla) o tabla
+ * manual. Cada cambio valida la carga contra la máquina y muestra cuántos procesos pueden estar residentes a
+ * la vez.
+ * Requisito: P14, P17, P18.
  */
 final class CargaDialogo extends Dialog<PlanCarga> {
 
@@ -150,12 +150,12 @@ final class CargaDialogo extends Dialog<PlanCarga> {
             if (filas.size() >= PlanCarga.MAX_FILAS) return;
             filas.add(new PlanCarga.Fila(IngresoDialogo.valor(llegada), IngresoDialogo.valor(burst),
                     IngresoDialogo.valor(kib), IngresoDialogo.valor(prioridad)));
-            llegada.getValueFactory().setValue(IngresoDialogo.valor(llegada) + 1);   // el siguiente llega un tick después
+            llegada.getValueFactory().setValue(IngresoDialogo.valor(llegada) + 1);   // el siguiente proceso llega un tick después
         });
         Button quitar = new Button("Quitar");
         quitar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
         quitar.setOnAction(e -> filas.remove(tabla.getSelectionModel().getSelectedItem()));
-        agregar.setMinWidth(Region.USE_PREF_SIZE);                  // el texto nunca se corta
+        agregar.setMinWidth(Region.USE_PREF_SIZE);                  // el texto del botón no se recorta
         quitar.setMinWidth(Region.USE_PREF_SIZE);
 
         HBox entrada = new HBox(8, campo("Llegada", llegada), campo("Ráfaga", burst), campo("KiB", kib),
@@ -180,7 +180,7 @@ final class CargaDialogo extends Dialog<PlanCarga> {
         return c;
     }
 
-    /** Arma el plan de la pestaña elegida y lo prueba contra la máquina. */
+    /** Arma el plan de la pestaña elegida y lo valida contra la máquina. */
     private void validar() {
         plan = null;
         String mensaje = null;

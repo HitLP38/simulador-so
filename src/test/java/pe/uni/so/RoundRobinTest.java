@@ -7,7 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import pe.uni.so.planificacion.RoundRobin;
 
-/** Capa REQUISITOS: el quantum de RR se ingresa al inicio y puede cambiarse. */
+/** Pruebas de Round Robin: el quantum se fija al inicio y puede cambiarse. */
 class RoundRobinTest {
 
     @Test @DisplayName("[P7] El quantum se puede cambiar en plena simulación")

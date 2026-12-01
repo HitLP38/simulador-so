@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import pe.uni.so.aleatorio.Ecuaciones;
 import pe.uni.so.aleatorio.Lcg;
 
-/** Capa INVARIANTES: los rangos de las ecuaciones se cumplen para cualquier semilla. */
+/** Pruebas de invariantes: los rangos de las ecuaciones se cumplen con cualquier semilla. */
 class EcuacionesTest {
 
     @Test @DisplayName("[P11][E10] Interrupciones de E/S por proceso entre 10 y 20")

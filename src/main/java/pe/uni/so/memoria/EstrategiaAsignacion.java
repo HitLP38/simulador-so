@@ -3,11 +3,12 @@ package pe.uni.so.memoria;
 import java.util.List;
 
 /**
- * [M6] Strategy para primer, mejor y peor ajuste. Trabaja sobre huecos =
- * rachas de marcos libres consecutivos del mapa de bits.
+ * Estrategia de asignación de huecos: primer, mejor y peor ajuste sobre las rachas de marcos libres del mapa
+ * de bits.
+ * Requisito: M6.
  */
 public interface EstrategiaAsignacion {
-    /** Índice elegido (-1 si ninguno alcanza) y cuántos huecos se revisaron (costo de búsqueda). */
+    /** Índice elegido (-1 si ningún hueco alcanza) y cantidad de huecos revisados. */
     record Eleccion(int indice, int comparaciones) {}
 
     String nombre();
@@ -28,7 +29,7 @@ public interface EstrategiaAsignacion {
 
     static EstrategiaAsignacion peorAjuste() { return recorrerTodo("Peor ajuste", false); }
 
-    /** Mejor y peor ajuste revisan todos los huecos; empate = el primero encontrado. */
+    /** Mejor y peor ajuste revisan todos los huecos; ante un empate eligen el primero. */
     private static EstrategiaAsignacion recorrerTodo(String nombre, boolean menor) {
         return new EstrategiaAsignacion() {
             public String nombre() { return nombre; }

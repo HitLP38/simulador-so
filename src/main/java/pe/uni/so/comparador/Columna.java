@@ -4,9 +4,10 @@ import java.util.List;
 import java.util.function.ToDoubleFunction;
 
 /**
- * [P17][M8][G1] Columnas numéricas de la comparación, compartidas por la tabla de la interfaz y
- * el CSV: etiqueta, decimales, si un valor menor es mejor y de qué serie es propia (la otra serie
- * también la muestra, pero la mejor celda solo se marca en su serie).
+ * Columnas numéricas de la comparación, compartidas por la tabla y el CSV.
+ * Cada columna define su etiqueta, sus decimales, si un valor menor es mejor y la serie donde se marca la
+ * mejor celda.
+ * Requisito: P17, M8, G1.
  */
 public enum Columna {
     T_FINAL("t final", 0, true, null, r -> r.tFinal()),
@@ -31,7 +32,7 @@ public enum Columna {
     public final String etiqueta;
     public final int decimales;
     public final boolean menorEsMejor;
-    /** Serie en la que se marca la mejor celda; null = en ambas. Tiempo real y «Con error» no se marcan. */
+    /** Serie en la que se marca la mejor celda; null indica ambas. */
     public final Resultado.Serie serie;
     private final ToDoubleFunction<Resultado> valor;
 
@@ -45,18 +46,15 @@ public enum Columna {
 
     public double valor(Resultado r) { return valor.applyAsDouble(r); }
 
-    /** ¿Se marca la mejor celda de esta columna en la serie dada? */
+    /** Indica si la mejor celda de esta columna se marca en la serie dada. */
     public boolean seCompara(Resultado.Serie s) { return comparable() && (serie == null || serie == s); }
 
-    /**
-     * ¿Tiene sentido marcar la mejor celda? El tiempo real depende de la computadora y «Con error» es el mismo
-     * en todas las corridas (el módulo de errores elige por la carga, no por la configuración).
-     */
+    /** Indica si la columna admite mejor celda: el tiempo real y «Con error» no se comparan. */
     public boolean comparable() { return this != MILISEGUNDOS && this != CON_ERROR; }
 
     /**
-     * El mejor valor de la columna entre las corridas completas de la serie, o NaN si no hay
-     * ninguna o si dos o más comparten ese mejor valor (solo se marca un ganador único).
+     * Mejor valor de la columna entre las corridas completas de la serie; NaN si no hay ninguna o si hay
+     * empate.
      */
     public double mejor(List<Resultado> resultados, Resultado.Serie s) {
         if (!seCompara(s)) return Double.NaN;
@@ -71,7 +69,7 @@ public enum Columna {
         return empatan == 1 ? mejor : Double.NaN;
     }
 
-    /** ¿Esta celda es la mejor de su columna en su serie? */
+    /** Indica si la celda es la mejor de su columna en su serie. */
     public boolean esMejor(Resultado r, List<Resultado> resultados) {
         if (!r.completa()) return false;
         double m = mejor(resultados, r.serie());

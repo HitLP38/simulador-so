@@ -14,7 +14,7 @@ import pe.uni.so.excepciones.ParametroInvalidoException;
 import pe.uni.so.memoria.EstrategiaAsignacion;
 import pe.uni.so.memoria.MapaBits;
 
-/** Capa TEORÍA + REQUISITOS de memoria (prácticas del profesor). */
+/** Pruebas de memoria: traducción, paginación, asignación y reemplazo. */
 class MemoriaTest {
 
     /** Aplica la estrategia a cada pedido; el sobrante queda en el mismo hueco. */

@@ -7,10 +7,10 @@ import pe.uni.so.memoria.GestorMemoria;
 import pe.uni.so.motor.Instantanea;
 
 /**
- * [M3][P16] Rejilla de la vista Memoria: cada celda representa {@code porCelda} marcos
- * consecutivos y toma el dueño que más marcos tiene en ella (o libre). Con pocos marcos hay una
- * celda por marco; con muchos (16 384 en la máquina por defecto) se agrupan para que la rejilla
- * quepa en pantalla. Sin JavaFX: la UI solo dibuja las celdas.
+ * Rejilla de la vista Memoria: cada celda representa {@code porCelda} marcos consecutivos y toma el dueño con
+ * más marcos en ella. Con muchos marcos se agrupan para que la rejilla quepa en pantalla. Independiente de
+ * JavaFX.
+ * Requisito: M3, P16.
  */
 public final class MapaMarcos {
 
@@ -18,8 +18,8 @@ public final class MapaMarcos {
     public static final int LIBRE = -1;
 
     private final int marcos, porCelda;
-    private final int[] dueno;           // por celda: PID o LIBRE
-    private final boolean[] mixta;       // por celda: tiene marcos de más de un dueño (o libres y ocupados)
+    private final int[] dueno;           // PID o LIBRE por celda
+    private final boolean[] mixta;       // indica si la celda mezcla dueños o marcos libres y ocupados
 
     private MapaMarcos(int marcos, int porCelda, int[] dueno, boolean[] mixta) {
         this.marcos = marcos;
@@ -28,9 +28,7 @@ public final class MapaMarcos {
         this.mixta = mixta;
     }
 
-    /**
-     * Arma la rejilla de la memoria de la foto con a lo sumo {@code maxCeldas} celdas.
-     */
+    /** Arma la rejilla de la memoria de la foto con un máximo de {@code maxCeldas} celdas. */
     public static MapaMarcos de(Instantanea.Memoria m, int maxCeldas) {
         if (maxCeldas < 1) throw new ParametroInvalidoException("La rejilla necesita al menos 1 celda (" + maxCeldas + ")");
         int marcos = m.marcos();
@@ -69,7 +67,7 @@ public final class MapaMarcos {
     /** PID dueño de la celda, o {@link #LIBRE}. */
     public int dueno(int celda) { return dueno[celda]; }
 
-    /** ¿La celda junta marcos de distintos dueños (o libres y ocupados)? */
+    /** Indica si la celda mezcla dueños o marcos libres y ocupados. */
     public boolean mixta(int celda) { return mixta[celda]; }
 
     /** Celda que contiene el marco. */
@@ -81,6 +79,6 @@ public final class MapaMarcos {
     /** Primer marco de la celda. */
     public int primerMarco(int celda) { return celda * porCelda; }
 
-    /** Columnas para una rejilla de ancho dado con celdas de lado {@code lado} (al menos 1). */
+    /** Columnas de una rejilla de ancho dado con celdas de lado {@code lado} (mínimo 1). */
     public static int columnas(double ancho, double lado) { return Math.max(1, (int) Math.floor(ancho / lado)); }
 }

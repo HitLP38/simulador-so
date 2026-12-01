@@ -3,9 +3,9 @@ package pe.uni.so.es;
 import pe.uni.so.excepciones.ParametroInvalidoException;
 
 /**
- * [E9] Señal que el usuario envía con el teclado al proceso que espera una lectura de teclado:
- * C cancela el proceso (terminará con E04) y Enter lo deja continuar. Si no hay respuesta antes
- * de que venza la duración del pedido (el plazo), el pedido termina solo y el proceso continúa.
+ * Señal del usuario al proceso que espera una lectura de teclado: C lo cancela (termina con E04) y Enter lo
+ * deja continuar. Si vence el plazo del pedido, el proceso continúa.
+ * Requisito: E9.
  */
 public enum AccionTeclado {
     CANCELAR, CONTINUAR;

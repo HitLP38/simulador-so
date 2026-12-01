@@ -20,7 +20,7 @@ import pe.uni.so.configuracion.Configuracion.Politica;
 import pe.uni.so.excepciones.ParametroInvalidoException;
 import pe.uni.so.sesion.PlanCarga;
 
-/** [P17][M8][G1] Opciones del diálogo «Comparar configuraciones» (la parte que no depende de JavaFX). */
+/** Pruebas de las opciones del diálogo «Comparar configuraciones», sin JavaFX. Requisito: P17, M8, G1. */
 class ComparadorOpcionesTest {
 
     private static final Configuracion BASE = Configuracion.porDefecto();

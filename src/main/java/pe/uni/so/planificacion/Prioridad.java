@@ -4,7 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import pe.uni.so.procesos.Pcb;
 
-/** Prioridades (menor número = mayor prioridad), en contexto expropiativo o no. */
+/** Prioridad (menor número, mayor prioridad), expropiativa o no expropiativa. */
 public class Prioridad implements PoliticaPlanificacion {
     private static final Comparator<Pcb> MAYOR_PRIORIDAD = Comparator.comparingInt((Pcb p) -> p.prioridad)
             .thenComparingInt(p -> p.llegada).thenComparingInt(p -> p.pid);

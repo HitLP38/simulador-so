@@ -15,27 +15,25 @@ import pe.uni.so.sesion.MapaEstados.Punto;
 import pe.uni.so.sesion.MapaEstados.Sala;
 
 /**
- * [G5] Movimiento de las fichas de la arena, sin JavaFX. Cada proceso es un «sprite» con su
- * posición actual; al llegar una foto nueva, el que cambió de sala recibe una ruta por los
- * pasillos ({@link MapaEstados#ruta}) y el que solo cambió de lugar en su sala, una línea recta.
- * El lienzo llama a {@link #avanzar(double)} en cada cuadro y dibuja las posiciones y estelas.
- *
- * <p>Si la foto nueva no es la siguiente (retroceder, saltar con la línea de tiempo, reiniciar),
- * las fichas se colocan directamente en su lugar, sin caminar.
+ * Animación de las fichas de la arena, independiente de JavaFX. Cada proceso es un sprite: si cambió de sala
+ * recorre los pasillos ({@link MapaEstados#ruta}); si solo cambió de lugar, se mueve en línea recta. El
+ * lienzo llama a {@link #avanzar(double)} en cada cuadro.
+ * Si la foto nueva no es consecutiva (retroceso, salto o reinicio), las fichas se colocan sin animación.
+ * Requisito: G5.
  */
 public class AnimacionArena {
 
     /** Velocidad de las fichas por defecto, en unidades del mundo por segundo. */
     public static final double VELOCIDAD_INICIAL = 700;
-    /** Saltos de hasta este número de ticks hacia adelante se animan; los demás se colocan. */
+    /** Saltos hacia adelante de hasta este número de ticks se animan; los mayores se colocan directamente. */
     public static final int SALTO_ANIMADO = 5;
     static final int LARGO_ESTELA = 10;
-    static final double DESVANECER_ESTELA = 2.2;          // alfa perdido por segundo
+    static final double DESVANECER_ESTELA = 2.2;          // opacidad perdida por segundo
 
     /** Punto de la estela con su opacidad (1 → 0). */
     public record Rastro(double x, double y, double alfa) {}
 
-    /** Ficha en movimiento: posición actual, sala hacia la que va, puntos por recorrer y estela. */
+    /** Ficha en movimiento: posición, sala de destino, recorrido pendiente y estela. */
     public static final class Sprite {
         private final int pid;
         private double x, y;
@@ -70,10 +68,7 @@ public class AnimacionArena {
         velocidad = unidadesPorSegundo;
     }
 
-    /**
-     * Recibe la disposición de una foto nueva. Si es 1 a {@link #SALTO_ANIMADO} ticks después de
-     * la anterior, las fichas caminan; si no, se colocan en su lugar.
-     */
+    /** Recibe la disposición de una foto nueva y decide si las fichas caminan o se colocan. */
     public void mostrar(MapaEstados.Diagrama d) {
         if (d == null) throw new ParametroInvalidoException("Falta la disposición de la arena");
         int salto = d.t() - tUltimo;
@@ -94,16 +89,15 @@ public class AnimacionArena {
                 s.ruta.addAll(MapaEstados.ruta(s.sala, f.sala(), actual, f.destino()));
                 s.sala = f.sala();
             } else if (destinoPrevio.distancia(f.destino()) > 0.5) {   // se reacomodó dentro de su sala:
-                if (!s.ruta.isEmpty()) s.ruta.removeLast();         // si aún camina, conserva el pasillo y solo
-                s.ruta.add(f.destino());                            // cambia el punto final
+                if (!s.ruta.isEmpty()) s.ruta.removeLast();         // si aún camina, conserva el pasillo y
+                s.ruta.add(f.destino());                            // solo cambia el punto final
             }
         }
     }
 
     /**
-     * Mueve las fichas {@code segundos} de tiempo real y desvanece las estelas.
-     *
-     * @return true si alguna ficha sigue caminando o queda alguna estela (hay que redibujar)
+     * Avanza las fichas {@code segundos} de tiempo real y desvanece las estelas.
+     * @return true si alguna ficha sigue en movimiento o queda alguna estela
      */
     public boolean avanzar(double segundos) {
         if (segundos <= 0) return hayMovimiento();
@@ -140,7 +134,7 @@ public class AnimacionArena {
         return hayMovimiento();
     }
 
-    /** Coloca todas las fichas en su destino (por ejemplo, al pausar o al ajustar). */
+    /** Coloca todas las fichas en su destino. */
     public void terminarRecorridos() {
         for (Sprite s : sprites.values()) {
             if (!s.ruta.isEmpty()) {
@@ -161,10 +155,10 @@ public class AnimacionArena {
 
     public Optional<Sprite> sprite(int pid) { return Optional.ofNullable(sprites.get(pid)); }
 
-    /** PID de la ficha bajo el punto (mx, my) del mundo, según dónde está ahora. */
+    /** PID de la ficha que está bajo el punto (mx, my) del mundo. */
     public Optional<Integer> pidEn(double mx, double my, double ancho, double alto) {
         List<Sprite> lista = new ArrayList<>(sprites.values());
-        for (int i = lista.size() - 1; i >= 0; i--) {                // la dibujada encima gana
+        for (int i = lista.size() - 1; i >= 0; i--) {                // la ficha dibujada encima tiene prioridad
             Sprite s = lista.get(i);
             if (Math.abs(mx - s.x) <= ancho / 2 && Math.abs(my - s.y) <= alto / 2) return Optional.of(s.pid);
         }

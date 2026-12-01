@@ -23,7 +23,9 @@ import pe.uni.so.procesos.Pcb;
 import pe.uni.so.sesion.PlanCarga;
 import pe.uni.so.sesion.SesionSimulacion;
 
-/** [E7] Carga/descarga de la región de memoria de cada E/S por DMA: bits R y M, fallos de página y bitácora. */
+/**
+ * Pruebas de la transferencia por DMA de cada E/S: bits R y M, fallos de página y bitácora. Requisito: E7.
+ */
 class DmaTest {
 
     private static final Configuracion BASE = Configuracion.porDefecto();

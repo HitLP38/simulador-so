@@ -30,11 +30,10 @@ import pe.uni.so.sesion.MapaMarcos;
 import pe.uni.so.sesion.TraductorDirecciones;
 
 /**
- * [M1][M3][M4][M7][P16] Vista «Memoria»: a la izquierda la rejilla de marcos de la RAM coloreada
- * por proceso, con los indicadores de la foto (libres, huecos, fragmentación, desperdicio,
- * fallos de página); a la derecha, el proceso elegido: segmentos, tabla de páginas, cuota y
- * próxima víctima (bajo demanda) y el traductor de direcciones. Solo lee la foto mirada; un clic
- * en un marco elige su proceso.
+ * Vista de Memoria: rejilla de marcos coloreada por proceso con los indicadores del instante y, para el
+ * proceso elegido, segmentos, tabla de páginas, cuota, próxima víctima y traductor de direcciones. Un clic en
+ * un marco elige su proceso.
+ * Requisito: M1, M3, M4, M7, P16.
  */
 final class VistaMemoria extends SplitPane {
 
@@ -69,7 +68,7 @@ final class VistaMemoria extends SplitPane {
         App.temaClaro().addListener(new javafx.beans.value.WeakChangeListener<>(oyenteTema));
     }
 
-    // ---------------------------------------------------------------- armado
+    // Armado
 
     private VBox armarRejilla() {
         Label titulo = new Label("Marcos de la RAM");
@@ -78,7 +77,7 @@ final class VistaMemoria extends SplitPane {
         for (Label l : List.of(escala, indicadores, bajoCursor)) {
             l.getStyleClass().add("subtitulo");
             l.setWrapText(true);
-            l.setMinHeight(Region.USE_PREF_SIZE);                       // el texto baja de línea en vez de cortarse
+            l.setMinHeight(Region.USE_PREF_SIZE);                       // el texto se ajusta en vez de cortarse
         }
         VBox cabecera = new VBox(2, titulo, escala, indicadores);
         cabecera.setPadding(new Insets(4, 8, 4, 8));
@@ -180,9 +179,9 @@ final class VistaMemoria extends SplitPane {
         return "";
     }
 
-    // ---------------------------------------------------------------- datos
+    // Datos
 
-    /** Muestra la foto mirada (llamar solo cuando la vista está a la vista). */
+    /** Muestra la foto mirada; se llama solo con la vista visible. */
     void mostrar(Instantanea foto) {
         this.foto = foto;
         Instantanea.Memoria m = foto.memoria();
@@ -271,7 +270,7 @@ final class VistaMemoria extends SplitPane {
         return bytes + " B";
     }
 
-    // ---------------------------------------------------------------- dibujo
+    // Dibujo
 
     private int columnas() { return MapaMarcos.columnas(desplazable.getViewportBounds().getWidth() - 2 * MARGEN, LADO + SEPARACION); }
 
@@ -317,6 +316,6 @@ final class VistaMemoria extends SplitPane {
         }
     }
 
-    /** Color estable por proceso: matiz repartido con el ángulo áureo. */
+    /** Color estable por proceso, con el matiz repartido por el ángulo áureo. */
     static Color colorDe(int pid) { return Color.hsb((pid * 137.508) % 360, 0.55, 0.82); }
 }

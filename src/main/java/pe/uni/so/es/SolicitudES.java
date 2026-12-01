@@ -3,21 +3,21 @@ package pe.uni.so.es;
 import pe.uni.so.excepciones.ParametroInvalidoException;
 
 /**
- * [E4] Bloque de petición que el SO entrega al controlador del dispositivo con la llamada
- * al sistema 0x80 (Sesión 9: registros de estado, control, data-in y data-out).
- *
- * @param pid        proceso que pide la operación
- * @param dispositivo dispositivo destino; su vector es el de retorno al terminar (IRQ)
- * @param operacion  lectura (dispositivo → búfer) o escritura (búfer → dispositivo)
- * @param bufer      dirección lógica del búfer del proceso
- * @param bytes      cantidad de bytes a transferir
- * @param duracion   ticks de servicio del dispositivo (E11)
+ * Bloque de petición que el sistema operativo entrega al controlador del dispositivo con la llamada al
+ * sistema 0x80.
+ * Requisito: E4, E11.
+ * @param pid proceso que pide la operación
+ * @param dispositivo dispositivo destino; su vector es el de retorno
+ * @param operacion lectura (dispositivo → búfer) o escritura (búfer → dispositivo)
+ * @param bufer dirección lógica del búfer del proceso
+ * @param bytes cantidad de bytes a transferir
+ * @param duracion ticks de servicio del dispositivo
  */
 public record SolicitudES(int pid, Dispositivo dispositivo, Operacion operacion, int bufer, int bytes, int duracion) {
 
     public enum Operacion { LEER, ESCRIBIR }
 
-    /** El SO valida antes de programar el controlador (taller parte 1, ej. 8 d). */
+    /** Valida la solicitud antes de programar el controlador. */
     public SolicitudES {
         if (dispositivo == null || operacion == null)
             throw new ParametroInvalidoException("P" + pid + ": la solicitud de E/S necesita dispositivo y operación");
@@ -28,10 +28,10 @@ public record SolicitudES(int pid, Dispositivo dispositivo, Operacion operacion,
             throw new ParametroInvalidoException("P" + pid + ": el búfer se sale del espacio de direcciones");
     }
 
-    /** Última dirección del búfer que ocupa la transferencia (destino contiguo). */
+    /** Última dirección del búfer usada por la transferencia. */
     public int finBufer() { return bufer + bytes - 1; }
 
-    /** Vector con el que el dispositivo avisará el fin de la operación. */
+    /** Vector con el que el dispositivo avisa el fin de la operación. */
     public int vectorRetorno() { return dispositivo.interrupcion.vector; }
 
     @Override public String toString() {

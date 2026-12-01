@@ -9,7 +9,7 @@ import pe.uni.so.excepciones.TransicionInvalidaException;
 import pe.uni.so.procesos.Estado;
 import pe.uni.so.procesos.Pcb;
 
-/** Capa REQUISITOS: modelo de 5 estados y PCB. */
+/** Pruebas del modelo de 5 estados y de la PCB. */
 class EstadosYPcbTest {
 
     @Test @DisplayName("[P1][E3][E8] Ciclo válido: nuevo, listo, ejecutando, bloqueado, listo, ejecutando, terminado")

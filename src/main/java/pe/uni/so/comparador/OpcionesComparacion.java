@@ -14,21 +14,19 @@ import pe.uni.so.excepciones.ParametroInvalidoException;
 import pe.uni.so.sesion.PlanCarga;
 
 /**
- * [P17][M8][G1] Lo que el diálogo «Comparar configuraciones» elige antes de correr: la carga (la
- * de la máquina abierta o N aleatorios con semilla), las políticas y las estrategias marcadas. Arma
- * los escenarios y los parámetros del CSV, sugiere el nombre del archivo y da el texto de cada
- * celda. No depende de JavaFX, para probarlo sin ventana.
- *
- * @param maquina     nombre de la máquina abierta
- * @param base        su configuración
- * @param carga       carga con la que se corre la comparación
- * @param politicas   políticas de la serie de planificación (puede estar vacía)
+ * Opciones elegidas en el diálogo «Comparar configuraciones»: carga, políticas y estrategias.
+ * Arma los escenarios y los parámetros del CSV, sugiere el nombre del archivo y da formato a cada celda.
+ * Requisito: P17, M8, G1.
+ * @param maquina nombre de la máquina abierta
+ * @param base configuración de la máquina
+ * @param carga carga con la que se corre la comparación
+ * @param politicas políticas de la serie de planificación (puede estar vacía)
  * @param estrategias estrategias de la serie de memoria (puede estar vacía)
  */
 public record OpcionesComparacion(String maquina, Configuracion base, PlanCarga carga, List<Politica> politicas,
                                   List<Estrategia> estrategias) {
 
-    /** N y semilla que se proponen cuando la máquina no se abrió con una carga aleatoria (prueba de estrés de P10). */
+    /** Cantidad de procesos que se propone cuando la máquina no se abrió con una carga aleatoria. */
     public static final int N_SUGERIDO = PlanCarga.MAX_ALEATORIOS;
     public static final long SEMILLA_SUGERIDA = 42;
 
@@ -42,9 +40,7 @@ public record OpcionesComparacion(String maquina, Configuracion base, PlanCarga 
             throw new ParametroInvalidoException("Marca al menos una política o una estrategia para comparar");
     }
 
-    /**
-     * La carga elegida: la de la máquina abierta, o N aleatorios con semilla (N ≤ {@link PlanCarga#MAX_ALEATORIOS}).
-     */
+    /** Carga elegida: la de la máquina abierta o N procesos aleatorios con semilla. */
     public static PlanCarga carga(PlanCarga deLaMaquina, boolean usarLaDeLaMaquina, int n, long semilla) {
         if (usarLaDeLaMaquina) {
             if (deLaMaquina == null) throw new ParametroInvalidoException("La máquina no tiene carga");
@@ -53,22 +49,22 @@ public record OpcionesComparacion(String maquina, Configuracion base, PlanCarga 
         return PlanCarga.aleatoria(n, semilla);
     }
 
-    /** N inicial del diálogo: el de la carga aleatoria de la máquina o {@link #N_SUGERIDO}. */
+    /** N inicial del diálogo. */
     public static int nInicial(PlanCarga deLaMaquina) {
         return deLaMaquina != null && deLaMaquina.tipo() == PlanCarga.Tipo.ALEATORIA ? deLaMaquina.cantidad() : N_SUGERIDO;
     }
 
-    /** Semilla inicial del diálogo: la de la carga aleatoria de la máquina o {@link #SEMILLA_SUGERIDA}. */
+    /** Semilla inicial del diálogo. */
     public static long semillaInicial(PlanCarga deLaMaquina) {
         return deLaMaquina != null && deLaMaquina.tipo() == PlanCarga.Tipo.ALEATORIA ? deLaMaquina.semilla() : SEMILLA_SUGERIDA;
     }
 
-    /** Los escenarios de la comparación, en el orden de las opciones. */
+    /** Escenarios de la comparación, en el orden de las opciones. */
     public List<Comparador.Escenario> escenarios() {
         return Comparador.escenarios(base, politicas, estrategias);
     }
 
-    /** Cuántos procesos tiene la carga en esta máquina. */
+    /** Cantidad de procesos de la carga en esta máquina. */
     public int procesos() {
         return carga.procesos(base.pagina().bytes).size();
     }
@@ -78,10 +74,7 @@ public record OpcionesComparacion(String maquina, Configuracion base, PlanCarga 
         return new ExportadorCsv.Parametros(maquina, carga.descripcion(), carga.semilla(), procesos());
     }
 
-    /**
-     * Nombre sugerido para el CSV: {@code comparacion-<máquina>-<aaaa-mm-dd>.csv}, con el nombre de
-     * la máquina en minúsculas, sin tildes y con guiones en lugar de espacios o símbolos.
-     */
+    /** Nombre sugerido para el CSV: {@code comparacion-<máquina>-<aaaa-mm-dd>.csv}, en minúsculas y sin tildes. */
     public static String nombreArchivo(String maquina, LocalDate fecha) {
         String limpio = Normalizer.normalize(maquina == null ? "" : maquina, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "")
@@ -92,13 +85,13 @@ public record OpcionesComparacion(String maquina, Configuracion base, PlanCarga 
         return "comparacion-" + limpio + "-" + fecha + ".csv";
     }
 
-    /** Texto de una celda numérica con los decimales de la columna y el separador decimal dado. */
+    /** Texto de una celda numérica con los decimales de la columna. */
     public static String texto(Columna c, Resultado r, char decimal) {
         String s = BigDecimal.valueOf(c.valor(r)).setScale(c.decimales, RoundingMode.HALF_UP).toPlainString();
         return decimal == '.' ? s : s.replace('.', decimal);
     }
 
-    /** Resumen de una lista de opciones marcadas, para la barra de estado del diálogo. */
+    /** Resumen de las opciones marcadas para la barra de estado. */
     public static String resumen(Collection<Politica> politicas, Collection<Estrategia> estrategias) {
         int p = politicas == null ? 0 : politicas.size(), e = estrategias == null ? 0 : estrategias.size();
         int total = p + e;

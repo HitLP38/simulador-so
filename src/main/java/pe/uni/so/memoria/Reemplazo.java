@@ -1,9 +1,9 @@
 package pe.uni.so.memoria;
 
-/** [M7] Algoritmo de reemplazo local de páginas, a elección en la configuración (Sesión 8). */
+/** Algoritmo de reemplazo local de páginas. Requisito: M7. */
 public enum Reemplazo {
-    /** Sale la página que lleva más tiempo cargada. Puede sufrir la anomalía de Belady. */
+    /** Sale la página cargada hace más tiempo. Puede presentar la anomalía de Belady. */
     FIFO,
-    /** Sale la página usada hace más tiempo. No sufre la anomalía de Belady. */
+    /** Sale la página usada hace más tiempo. No presenta la anomalía de Belady. */
     LRU
 }

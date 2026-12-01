@@ -1,6 +1,6 @@
 package pe.uni.so.interrupciones;
 
-/** [P2] Tabla de vectores del proyecto (numeración x86): 11 vectores en 3 clases. */
+/** Tabla de vectores de interrupción (numeración x86): 11 vectores en 3 clases. Requisito: P2. */
 public enum TipoInterrupcion {
     DIVISION_CERO(0x00, Clase.EXCEPCION),
     INSTRUCCION_INVALIDA(0x06, Clase.EXCEPCION),

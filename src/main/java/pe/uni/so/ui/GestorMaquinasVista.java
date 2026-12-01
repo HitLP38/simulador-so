@@ -39,11 +39,10 @@ import pe.uni.so.excepciones.SimuladorException;
 import pe.uni.so.sesion.PlanCarga;
 
 /**
- * [G5] Gestor de máquinas, la primera ventana de la app (al estilo de VirtualBox): a la izquierda
- * la lista de máquinas con la máquina por defecto preseleccionada; arriba Nueva, Configurar,
- * Clonar, Eliminar e Iniciar; al centro la ficha de la máquina elegida con sus avisos; abajo,
- * solo si los hay, los archivos dañados con la opción de eliminarlos. La lógica vive en
- * {@link GestorMaquinas}; esta clase solo arma controles y muestra diálogos.
+ * Gestor de máquinas, primera ventana de la aplicación: lista de máquinas, acciones (Nueva, Configurar,
+ * Clonar, Eliminar, Iniciar), ficha de la máquina elegida y, si existen, los archivos dañados. La lógica está
+ * en {@link GestorMaquinas}; esta clase arma los controles y muestra los diálogos.
+ * Requisito: G5.
  */
 final class GestorMaquinasVista {
 
@@ -136,7 +135,7 @@ final class GestorMaquinasVista {
         lista.requestFocus();
     }
 
-    // ---------------------------------------------------------------- acciones
+    // Acciones
 
     private void nueva() {
         new FormularioMaquinaDialogo(ventana, "Nueva máquina", FormularioMaquina.nueva(gestor))
@@ -206,14 +205,14 @@ final class GestorMaquinasVista {
     private void iniciar() {
         Maquina m = elegida();
         if (m == null) return;
-        if (!gestor.abrir(m.nombre())) {                          // ya abierta: traerla al frente
+        if (!gestor.abrir(m.nombre())) {                          // ya abierta: se trae al frente
             Stage abierta = ventanas.get(m.nombre());
             if (abierta != null) abierta.toFront();
             return;
         }
         try {
             intentar(() -> {
-                Optional<PlanCarga> plan = new CargaDialogo(ventana, m).showAndWait();   // [P14][P17][P18] ventana de carga
+                Optional<PlanCarga> plan = new CargaDialogo(ventana, m).showAndWait();   // ventana de carga
                 if (plan.isEmpty()) return;                                             // cancelada: la máquina queda cerrada
                 Stage s = VentanaMaquina.crear(m, plan.get());
                 ventanas.put(m.nombre(), s);
@@ -244,9 +243,9 @@ final class GestorMaquinasVista {
             });
     }
 
-    // ---------------------------------------------------------------- refresco
+    // Refresco
 
-    /** Vuelve a leer la carpeta y selecciona esa máquina (o la por defecto). */
+    /** Vuelve a leer la carpeta y selecciona la máquina indicada o la máquina por defecto. */
     private void recargar(String seleccionar) {
         lista.getItems().setAll(gestor.maquinas());
         lista.getSelectionModel().select(gestor.indiceASeleccionar(seleccionar));
@@ -302,7 +301,7 @@ final class GestorMaquinasVista {
         if (abierta) estado.setText("«" + m.nombre() + "» está abierta: ciérrala para configurarla o eliminarla");
     }
 
-    // ---------------------------------------------------------------- auxiliares
+    // Auxiliares
 
     private Maquina elegida() { return lista.getSelectionModel().getSelectedItem(); }
 
@@ -342,7 +341,7 @@ final class GestorMaquinasVista {
         return b;
     }
 
-    /** Celda de la lista: nombre, insignias (por defecto / abierta) y resumen de una línea. */
+    /** Celda de la lista: nombre, insignias y resumen de una línea. */
     private final class CeldaMaquina extends ListCell<Maquina> {
         CeldaMaquina() { setPrefWidth(0); }                       // sin barra horizontal: el resumen se recorta con «…»
 
