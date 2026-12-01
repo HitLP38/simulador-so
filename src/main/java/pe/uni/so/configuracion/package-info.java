@@ -1,6 +1,6 @@
 /**
- * [G5] Configuración de la máquina simulada: RAM, tamaño de página, velocidad de la CPU,
- * planificación, memoria, dispositivos y semilla. Cada parámetro solo admite opciones válidas;
- * una máquina se guarda en un archivo y la configuración arma el Kernel listo para simular.
+ * Configuración de la máquina simulada: RAM, página, CPU, planificación, memoria, dispositivos y semilla.
+ * Cada máquina se guarda en un archivo y crea el Kernel listo para simular.
+ * Requisito: G5.
  */
 package pe.uni.so.configuracion;

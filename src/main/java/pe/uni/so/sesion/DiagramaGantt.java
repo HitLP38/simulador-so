@@ -6,18 +6,17 @@ import pe.uni.so.motor.Instantanea;
 import pe.uni.so.procesos.Estado;
 
 /**
- * [P16] Lo que dibuja el diagrama de Gantt en el instante mirado: una fila por proceso con sus
- * tramos de estado, dentro de una ventana de ticks que termina en ese instante. Sin JavaFX: la UI
- * solo convierte ticks y filas a píxeles.
- *
+ * Diagrama de Gantt del instante mirado: una fila por proceso con sus tramos de estado, dentro de una ventana
+ * de ticks que termina en ese instante. Independiente de JavaFX.
+ * Requisito: P16.
  * @param desde primer tick visible
- * @param hasta tick siguiente al último visible (el instante mirado + 1)
+ * @param hasta tick siguiente al último visible
  * @param filas procesos visibles, en orden de PID
- * @param ocultos procesos que el filtro dejó fuera
+ * @param ocultos procesos excluidos por el filtro
  */
 public record DiagramaGantt(int desde, int hasta, List<Fila> filas, int ocultos) {
 
-    /** Qué procesos muestra el Gantt. */
+    /** Procesos que muestra el Gantt. */
     public enum Filtro {
         TODOS("Todos"),
         EN_CURSO("En curso"),          // ya llegaron y aún no terminan
@@ -30,10 +29,10 @@ public record DiagramaGantt(int desde, int hasta, List<Fila> filas, int ocultos)
         @Override public String toString() { return etiqueta; }
     }
 
-    /** Una barra del Gantt (recortada a la ventana). */
+    /** Barra del Gantt, recortada a la ventana. */
     public record Barra(Estado estado, int desde, int hasta) {}
 
-    /** Fila de un proceso: sus barras y si entró por «Ingresado por usuario». */
+    /** Fila de un proceso: sus barras y si fue ingresado por el usuario. */
     public record Fila(int pid, boolean usuario, Estado estado, List<Barra> barras) {
         public Fila { barras = List.copyOf(barras); }
     }
@@ -44,8 +43,7 @@ public record DiagramaGantt(int desde, int hasta, List<Fila> filas, int ocultos)
 
     /**
      * Arma el Gantt de la foto mirada.
-     *
-     * @param ventana cuántos ticks mostrar hacia atrás (≤ 0: toda la corrida)
+     * @param ventana cantidad de ticks hacia atrás (≤ 0: toda la corrida)
      */
     public static DiagramaGantt de(RegistroProcesos registro, Instantanea foto, int ventana, Filtro filtro) {
         int t = foto.t();

@@ -1,9 +1,6 @@
 package pe.uni.so.sesion;
 
-/**
- * [G5][P16][M3][E1][I1] Vistas del explorador del espacio de trabajo. Las cinco ya funcionan; una vista
- * nueva puede marcarse como no disponible mientras se construye y el lienzo mostrará un aviso.
- */
+/** Vistas del explorador del espacio de trabajo. Requisito: G5, P16, M3, E1, I1. */
 public enum Vista {
     MAPA_ESTADOS("Arena del kernel", true),
     PROCESOS("Procesos y Gantt", true),

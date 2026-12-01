@@ -13,9 +13,8 @@ import pe.uni.so.excepciones.TransicionInvalidaException;
 import pe.uni.so.planificacion.PoliticaPlanificacion;
 
 /**
- * [P4] Las 3 colas de la Sesión 4: trabajos (todos los procesos), listos y una cola por
- * dispositivo. El primero de cada cola de dispositivo es el que el dispositivo atiende.
- * Cada operación valida primero la transición de estado y solo después mueve el proceso.
+ * Colas de trabajos, listos y dispositivos; valida cada transición antes de mover el proceso.
+ * Requisito: P4.
  */
 public class Colas {
     private final List<Pcb> trabajos = new ArrayList<>();
@@ -27,7 +26,7 @@ public class Colas {
         for (Dispositivo d : Dispositivo.values()) dispositivos.put(d, new ArrayDeque<>());
     }
 
-    /** Ingreso: solo un proceso Nuevo pasa a Listo y entra a trabajos y a listos (momento d). */
+    /** Momento d: un proceso Nuevo pasa a Listo y entra a trabajos y a listos. */
     public void admitir(Pcb p) {
         if (p.estado() != Estado.NUEVO) throw new TransicionInvalidaException(p.pid, p.estado(), Estado.LISTO);
         p.pasarA(Estado.LISTO);
@@ -46,7 +45,7 @@ public class Colas {
         return enCpu;
     }
 
-    /** Expropiación o fin de quantum (momento b): el proceso en CPU vuelve al final de listos. */
+    /** Momento b: el proceso en CPU vuelve al final de listos. */
     public Pcb expropiarEnCpu() {
         Pcb p = exigirEnCpu("expropiar");
         p.pasarA(Estado.LISTO);
@@ -55,7 +54,7 @@ public class Colas {
         return p;
     }
 
-    /** Pedido de E/S (momento a): el proceso en CPU se bloquea al final de la cola del dispositivo. */
+    /** Momento a: el proceso en CPU se bloquea al final de la cola del dispositivo. */
     public void bloquearEnCpu(Dispositivo d) {
         Pcb p = exigirEnCpu("pedir E/S a " + d);
         p.pasarA(Estado.BLOQUEADO);
@@ -64,7 +63,7 @@ public class Colas {
         enCpu = null;
     }
 
-    /** Fin de E/S (momento c): el primero del dispositivo vuelve al final de listos. */
+    /** Momento c: el primero del dispositivo vuelve al final de listos. */
     public Pcb terminarES(Dispositivo d) {
         Pcb p = dispositivos.get(d).peekFirst();
         if (p == null) throw new EventoInvalidoException("Fin de E/S en " + d + " con la cola vacía");
@@ -75,7 +74,7 @@ public class Colas {
         return p;
     }
 
-    /** Finalización (momento e): el proceso en CPU termina y la libera. */
+    /** Momento e: el proceso en CPU termina y libera la CPU. */
     public void terminarEnCpu() {
         exigirEnCpu("terminar").pasarA(Estado.TERMINADO);
         enCpu = null;

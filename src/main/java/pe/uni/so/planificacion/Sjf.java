@@ -4,7 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import pe.uni.so.procesos.Pcb;
 
-/** SJF no expropiativo. Empates: llegada más antigua y luego menor PID (taller 2026-2). */
+/** SJF no expropiativo. Desempate: llegada más antigua y luego menor PID. */
 public class Sjf implements PoliticaPlanificacion {
     static final Comparator<Pcb> MENOR_RESTANTE = Comparator.comparingInt(Pcb::restante)
             .thenComparingInt(p -> p.llegada).thenComparingInt(p -> p.pid);

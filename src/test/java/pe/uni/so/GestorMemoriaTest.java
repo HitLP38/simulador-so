@@ -37,7 +37,7 @@ class GestorMemoriaTest {
         return p;
     }
 
-    /** Huecos de la PC2 25-2 preg. 3 (20, 10, 30, 5, 40, 15 marcos) separados por un marco ocupado. */
+    /** Huecos de 20, 10, 30, 5, 40 y 15 marcos separados por un marco ocupado. */
     private static GestorMemoria pc2(EstrategiaAsignacion e) {
         MapaBits m = new MapaBits(125);
         for (int separador : new int[] {20, 31, 62, 68, 109}) m.ocupar(separador, 1);

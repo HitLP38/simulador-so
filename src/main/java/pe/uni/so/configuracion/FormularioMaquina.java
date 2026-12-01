@@ -21,15 +21,14 @@ import pe.uni.so.procesos.CreadorProcesos;
 import pe.uni.so.procesos.Pcb;
 
 /**
- * [G5] Modelo del formulario Nueva / Configurar, sin JavaFX. Solo ofrece opciones válidas: listas
- * cerradas para RAM, página, CPU, política, estrategia, carga, reemplazo, velocidades y costo;
- * rangos para quantum y grado. Lo único que se escribe a mano es el nombre y la semilla, y esos
- * dos se validan antes de habilitar «Aceptar». Los avisos se calculan con el lote oficial de 20
- * procesos, para ver antes de iniciar si la máquina lo soporta.
+ * Modelo del formulario «Nueva» / «Configurar» máquina, independiente de JavaFX. Ofrece solo opciones
+ * válidas; el nombre y la semilla se validan antes de habilitar «Aceptar». Los avisos se calculan con el lote
+ * oficial.
+ * Requisito: G5.
  */
 public class FormularioMaquina {
 
-    /** Largo máximo de la semilla escrita: los dígitos de Long.MAX_VALUE (el rango válido es 0..Long.MAX_VALUE). */
+    /** Máximo de dígitos de la semilla (los de Long.MAX_VALUE). */
     public static final int DIGITOS_SEMILLA = Long.toString(Long.MAX_VALUE).length();
 
     private final Function<String, Optional<String>> validadorNombre;
@@ -49,9 +48,8 @@ public class FormularioMaquina {
     private String semilla;
 
     /**
-     * @param base            máquina con la que se llena el formulario
-     * @param validadorNombre error del nombre escrito, o vacío si se puede usar
-     *                        (normalmente {@link GestorMaquinas#errorNombre})
+     * @param base máquina con la que se llena el formulario
+     * @param validadorNombre devuelve el error del nombre escrito, o vacío si es válido
      */
     public FormularioMaquina(Maquina base, Function<String, Optional<String>> validadorNombre) {
         if (base == null) throw new ParametroInvalidoException("Falta la máquina base del formulario");
@@ -72,19 +70,19 @@ public class FormularioMaquina {
         semilla = Long.toString(c.semilla());
     }
 
-    /** Formulario de una máquina nueva: valores de la máquina del curso y un nombre libre. */
+    /** Formulario de una máquina nueva con los valores por defecto. */
     public static FormularioMaquina nueva(GestorMaquinas gestor) {
         String nombre = "Máquina nueva";
         for (int n = 2; gestor.errorNombre(nombre, null).isPresent(); n++) nombre = "Máquina nueva " + n;
         return new FormularioMaquina(new Maquina(nombre, Configuracion.porDefecto()), n -> gestor.errorNombre(n, null));
     }
 
-    /** Formulario para configurar una máquina existente (puede cambiarle el nombre). */
+    /** Formulario para configurar una máquina existente. */
     public static FormularioMaquina configurar(GestorMaquinas gestor, Maquina m) {
         return new FormularioMaquina(m, n -> gestor.errorNombre(n, m.nombre()));
     }
 
-    // ---------------------------------------------------------------- opciones válidas
+    // Opciones válidas
 
     /** Costos de cambio de contexto ofrecidos: 0,0 a 1,0 ms en pasos de 0,1. */
     public static List<Double> costos() {
@@ -92,21 +90,21 @@ public class FormularioMaquina {
         return IntStream.rangeClosed(0, pasos).mapToObj(i -> Math.round(i * Configuracion.PASO_COSTO * 10) / 10.0).toList();
     }
 
-    /** «0,1 ms», como se muestra en la lista. */
+    /** Etiqueta del costo tal como se muestra en la lista. */
     public static String etiquetaCosto(double costo) { return String.format(java.util.Locale.ROOT, "%.1f ms", costo).replace('.', ','); }
 
-    /** El quantum solo se edita con Round Robin. */
+    /** Indica si el quantum es editable (solo Round Robin). */
     public boolean quantumHabilitado() { return politica.usaQuantum(); }
 
-    /** El reemplazo solo se edita con paginación bajo demanda. */
+    /** Indica si el reemplazo es editable (solo bajo demanda). */
     public boolean reemplazoHabilitado() { return carga.usaReemplazo(); }
 
     /** Cantidad de marcos con la RAM y la página elegidas. */
     public int marcos() { return (int) (ram.bytes / pagina.bytes); }
 
-    // ---------------------------------------------------------------- validación
+    // Validación
 
-    /** Errores que impiden aceptar el formulario (vacío = se puede guardar). */
+    /** Errores que impiden guardar; la lista vacía indica que el formulario es válido. */
     public List<String> errores() {
         List<String> errores = new ArrayList<>();
         validadorNombre.apply(nombre).ifPresent(errores::add);
@@ -121,14 +119,14 @@ public class FormularioMaquina {
         if (s.isEmpty()) return Optional.of("Escribe la semilla (un entero ≥ 0)");
         if (!s.chars().allMatch(Character::isDigit)) return Optional.of("La semilla solo admite dígitos (" + s + ")");
         try {
-            Long.parseLong(s);                                       // solo dígitos: falla únicamente por pasar de Long.MAX_VALUE
+            Long.parseLong(s);                                       // solo dígitos: únicamente falla si supera Long.MAX_VALUE
             return Optional.empty();
         } catch (NumberFormatException ex) {
             return Optional.of("La semilla va de 0 a " + Long.MAX_VALUE);
         }
     }
 
-    /** Arma la máquina; falla si el formulario tiene errores. */
+    /** Construye la máquina; falla si el formulario tiene errores. */
     public Maquina construir() {
         List<String> errores = errores();
         if (!errores.isEmpty()) throw new ParametroInvalidoException(String.join("; ", errores));
@@ -141,8 +139,8 @@ public class FormularioMaquina {
     }
 
     /**
-     * Avisos que no impiden guardar: los de {@link Configuracion#advertencias()}, los problemas
-     * de la máquina con el lote oficial y su capacidad (cuántos procesos caben a la vez).
+     * Avisos que no impiden guardar: advertencias de la configuración, problemas con el lote oficial y
+     * capacidad.
      */
     public List<String> avisos() {
         if (errorSemilla().isPresent()) return List.of();
@@ -154,7 +152,7 @@ public class FormularioMaquina {
         return avisos;
     }
 
-    // ---------------------------------------------------------------- campos
+    // Campos
 
     public String nombre() { return nombre; }
     public void nombre(String v) { nombre = v; }

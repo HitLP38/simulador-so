@@ -16,11 +16,9 @@ import pe.uni.so.configuracion.GestorMaquinas;
 import pe.uni.so.configuracion.RepositorioMaquinas;
 
 /**
- * Interfaz del simulador. Al abrir la app aparece el gestor de máquinas (tipo VirtualBox), con
- * las máquinas guardadas en ~/.simulador-so/maquinas y la máquina por defecto preseleccionada.
- * La interfaz solo lee al motor; el motor no importa nada de este paquete.
- *
- * <p>El tema (oscuro o claro) es uno solo para todas las ventanas: {@link #temaClaro()}.
+ * Aplicación JavaFX del simulador. Abre el gestor de máquinas con las máquinas guardadas y la máquina por
+ * defecto seleccionada. La interfaz solo lee al motor; el motor no depende de este paquete. El tema claro u
+ * oscuro es común a todas las ventanas.
  */
 public class App extends Application {
 
@@ -31,21 +29,21 @@ public class App extends Application {
         new GestorMaquinasVista(new GestorMaquinas(RepositorioMaquinas.enCarpetaDelUsuario())).mostrar(ventana);
     }
 
-    /** Hoja de estilos común a todas las ventanas y diálogos (tema oscuro). */
+    /** Hoja de estilos común (tema oscuro). */
     static String estilos() { return App.class.getResource("estilos.css").toExternalForm(); }
 
-    /** Hoja que se agrega encima de la común para el tema claro. */
+    /** Hoja adicional del tema claro. */
     static String estilosClaros() { return App.class.getResource("estilos-claro.css").toExternalForm(); }
 
-    /** Hojas de estilo del tema actual, para diálogos que se abren y se cierran. */
+    /** Hojas de estilo del tema actual. */
     static java.util.List<String> estilosActuales() {
         return TEMA_CLARO.get() ? java.util.List.of(estilos(), estilosClaros()) : java.util.List.of(estilos());
     }
 
-    /** true = tema claro. Todas las ventanas escuchan esta propiedad. */
+    /** Propiedad del tema: true indica tema claro. */
     static BooleanProperty temaClaro() { return TEMA_CLARO; }
 
-    /** Aplica los estilos y el tema actual a una escena, y la mantiene al día si el tema cambia. */
+    /** Aplica los estilos y el tema a una escena y la actualiza si el tema cambia. */
     static void aplicarTema(Scene escena) {
         escena.getStylesheets().setAll(estilos());
         if (TEMA_CLARO.get()) escena.getStylesheets().add(estilosClaros());
@@ -54,7 +52,7 @@ public class App extends Application {
             if (claro) escena.getStylesheets().add(estilosClaros());
         };
         TEMA_CLARO.addListener(oyente);
-        // al cerrar la ventana se quita el oyente: la propiedad global no retiene la escena cerrada
+        // al cerrar la ventana se quita el oyente para no retener la escena
         Runnable alCerrar = () -> TEMA_CLARO.removeListener(oyente);
         if (escena.getWindow() != null) escena.getWindow().addEventHandler(WindowEvent.WINDOW_HIDDEN, e -> alCerrar.run());
         else escena.windowProperty().addListener((o, a, w) -> {
@@ -62,7 +60,7 @@ public class App extends Application {
         });
     }
 
-    /** Botón ☀/☾ que alterna el tema. */
+    /** Botón que alterna el tema. */
     static Button botonTema() {
         Button b = new Button();
         b.getStyleClass().add("boton-icono");
@@ -72,16 +70,13 @@ public class App extends Application {
         };
         rotular.run();
         ChangeListener<Boolean> oyente = (o, a, v) -> rotular.run();
-        b.getProperties().put("oyenteTema", oyente);                 // vive lo que viva el botón
-        TEMA_CLARO.addListener(new WeakChangeListener<>(oyente));    // la propiedad global no retiene el botón
+        b.getProperties().put("oyenteTema", oyente);                 // el oyente vive lo mismo que el botón
+        TEMA_CLARO.addListener(new WeakChangeListener<>(oyente));    // referencia débil: la propiedad global no retiene el botón
         b.setOnAction(e -> TEMA_CLARO.set(!TEMA_CLARO.get()));
         return b;
     }
 
-    /**
-     * Ancho y alto para abrir una ventana sin que pase de la pantalla (la barra de título siempre
-     * queda a la vista): el pedido, recortado al área útil de la pantalla principal.
-     */
+    /** Tamaño de ventana solicitado, recortado al área útil de la pantalla principal. */
     static double[] tamanoQueCabe(double ancho, double alto) {
         Rectangle2D util = Screen.getPrimary().getVisualBounds();
         return new double[] {Math.min(ancho, util.getWidth() - 40), Math.min(alto, util.getHeight() - 60)};

@@ -19,10 +19,9 @@ import pe.uni.so.procesos.Estado;
 import pe.uni.so.sesion.Propiedades;
 
 /**
- * [G5] Panel inferior «Eventos y E/S» del espacio de trabajo. Reúne lo que en el diagrama del
- * curso son la cola de eventos E/S, el módulo de administrar señales y los eventos varios (TIMER,
- * aborts), para que la arena solo muestre el flujo principal. Se oculta desde su propia barra y
- * vuelve desde el menú Ver, como el explorador y el panel derecho.
+ * Panel inferior «Eventos y E/S»: cola de eventos de E/S, administración de señales y eventos varios (TIMER y
+ * abortos), para que la arena muestre solo el flujo principal.
+ * Requisito: G5.
  */
 final class PanelEventos extends VBox {
 
@@ -104,7 +103,7 @@ final class PanelEventos extends VBox {
         pintar(eventos, kernel, "Eventos varios", "Despachador");
     }
 
-    /** Columna de un dispositivo: nombre, estado y sus procesos (el atendido primero). */
+    /** Columna de un dispositivo: nombre, estado y procesos, el atendido primero. */
     private static VBox columna(String nombre, String estado, boolean ocupado, FlowPane chips) {
         Label n = new Label(nombre);
         n.getStyleClass().add("etiqueta-campo");
@@ -118,7 +117,7 @@ final class PanelEventos extends VBox {
         return v;
     }
 
-    /** Ficha pequeña de un proceso con el color de su estado; la atendida, resaltada. */
+    /** Ficha de un proceso con el color de su estado; la atendida se resalta. */
     private static Label chip(Instantanea f, int pid, boolean atendido) {
         Label l = new Label("P" + pid);
         String color = f.proceso(pid).map(Instantanea.Proceso::color).orElse("#F28C28");
@@ -131,7 +130,7 @@ final class PanelEventos extends VBox {
 
     private static void pintar(VBox destino, List<Propiedades.Fila> filas, String... grupos) {
         destino.getChildren().clear();
-        GridPane g = new GridPane();                                 // pares clave–valor en dos columnas: cabe sin desplazar
+        GridPane g = new GridPane();                                 // pares clave–valor en dos columnas
         g.setHgap(10);
         g.setVgap(2);
         int i = 0;
@@ -145,7 +144,7 @@ final class PanelEventos extends VBox {
             v.getStyleClass().add("valor-campo");
             v.setStyle("-fx-font-size: 12px;");
             v.setMinWidth(30);
-            v.setTooltip(new Tooltip(f.clave() + ": " + f.valor()));          // el texto completo, si no cabe
+            v.setTooltip(new Tooltip(f.clave() + ": " + f.valor()));          // texto completo si no cabe
             g.add(k, (i % 2) * 2, i / 2);
             g.add(v, (i % 2) * 2 + 1, i / 2);
             i++;

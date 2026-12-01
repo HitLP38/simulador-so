@@ -5,13 +5,14 @@ import pe.uni.so.memoria.GestorMemoria;
 import pe.uni.so.motor.Instantanea;
 
 /**
- * [M3][M4][M1][P16] Traductor de direcciones de la vista Memoria: hace sobre la foto el mismo
- * recorrido que la MMU (segmento → página y desplazamiento → tabla de páginas → marco), sin
- * cambiar los bits R y M. Así se puede consultar cualquier instante de la línea de tiempo.
+ * Traductor de direcciones de la vista Memoria: recorre la foto como la MMU (segmento, página y
+ * desplazamiento, tabla de páginas y marco) sin modificar los bits R y M, lo que permite consultar cualquier
+ * instante.
+ * Requisito: M1, M3, M4, P16.
  */
 public final class TraductorDirecciones {
 
-    /** Cómo terminó la traducción. */
+    /** Resultado de la traducción. */
     public enum Tipo {
         TRADUCIDA("Dirección física"),
         FALLO_PAGINA("Fallo de página"),
@@ -23,16 +24,13 @@ public final class TraductorDirecciones {
         Tipo(String etiqueta) { this.etiqueta = etiqueta; }
     }
 
-    /**
-     * Resultado de traducir una dirección lógica. Los campos que no se llegaron a calcular quedan
-     * en −1 (y el segmento en null).
-     */
+    /** Resultado de traducir una dirección lógica; los campos no calculados valen −1 y el segmento, null. */
     public record Resultado(Tipo tipo, long direccion, EspacioProceso.Segmento segmento, long pagina, long desplazamiento,
                             int marco, long fisica, String detalle) {}
 
     private TraductorDirecciones() {}
 
-    /** Traduce la dirección lógica {@code direccion} del proceso {@code pid} en la memoria de la foto. */
+    /** Traduce la dirección lógica {@code direccion} del proceso {@code pid} con la memoria de la foto. */
     public static Resultado traducir(Instantanea.Memoria m, int pid, long direccion) {
         Instantanea.MemoriaProceso mp = m.procesos().get(pid);
         if (mp == null)

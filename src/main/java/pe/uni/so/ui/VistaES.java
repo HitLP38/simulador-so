@@ -33,16 +33,15 @@ import pe.uni.so.sesion.RegistroES;
 import pe.uni.so.sesion.TablaVectores;
 
 /**
- * [E1][E2][E6][P16] Vista «Entrada/salida»: arriba, una fila por dispositivo (velocidad, IRQ,
- * proceso atendido y lo que le falta, cola de espera, servicios, uso y cola más larga); abajo,
- * el Gantt de los dispositivos (cada barra es un servicio, del color de su proceso). Solo lee la
- * foto y el {@link RegistroES}; un clic en una barra o en una fila elige el proceso.
+ * Vista de Entrada/salida: tabla por dispositivo (velocidad, IRQ, proceso atendido, cola, servicios, uso y
+ * cola máxima) y Gantt de dispositivos. Un clic en una barra o fila elige el proceso.
+ * Requisito: E1, E2, E6, P16.
  */
 final class VistaES extends SplitPane {
 
     private static final double ALTO_CARRIL = 30, CABECERA = 22, MARGEN_IZQ = 86, MARGEN_DER = 12;
 
-    /** Fila de la tabla: la ficha del dispositivo en la foto y su resumen hasta ese instante. */
+    /** Fila de la tabla: ficha del dispositivo y su resumen hasta el instante. */
     private record Fila(Instantanea.FichaDispositivo ficha, RegistroES.ResumenDispositivo resumen) {}
 
     private enum Ventana {
@@ -102,7 +101,7 @@ final class VistaES extends SplitPane {
         tabla.getColumns().add(columna("Cola máx.", f -> Integer.toString(f.resumen().colaMaxima())));
         tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         tabla.setFixedCellSize(26);
-        tabla.setPrefHeight(26 * 6 + 6);                               // encabezado + 5 dispositivos
+        tabla.setPrefHeight(26 * 6 + 6);                               // encabezado y 5 dispositivos
         tabla.setMinHeight(26 * 3);
         tabla.getSelectionModel().selectedItemProperty().addListener((o, a, f) -> {
             if (f != null && !actualizando && f.ficha().atendiendo() != Instantanea.NINGUNO) alElegir.accept(f.ficha().atendiendo());
@@ -123,7 +122,7 @@ final class VistaES extends SplitPane {
         HBox barra = new HBox(8, titulo, ventana, resumen);
         barra.setAlignment(Pos.CENTER_LEFT);
         barra.setPadding(new Insets(4, 8, 4, 8));
-        canvas.setManaged(false);                                   // el lienzo sigue al tamaño del panel, no al revés
+        canvas.setManaged(false);                                   // el lienzo sigue al tamaño del panel
         lamina.setMinSize(0, 0);
         lamina.widthProperty().addListener((o, a, v) -> dibujar());
         lamina.heightProperty().addListener((o, a, v) -> dibujar());
@@ -153,7 +152,7 @@ final class VistaES extends SplitPane {
         };
     }
 
-    /** Muestra la foto mirada (llamar solo cuando la vista está a la vista). */
+    /** Muestra la foto mirada; se llama solo con la vista visible. */
     void mostrar(RegistroES registro, Instantanea foto) {
         this.registro = registro;
         this.foto = foto;

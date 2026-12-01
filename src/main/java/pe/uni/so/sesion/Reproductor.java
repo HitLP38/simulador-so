@@ -4,17 +4,17 @@ import java.util.List;
 import pe.uni.so.excepciones.ParametroInvalidoException;
 
 /**
- * [G5] Control de reproducción de la línea de tiempo (▶/⏸ y velocidad), sin JavaFX. La
- * interfaz le pasa el tiempo real transcurrido entre cuadros y recibe cuántos ticks simular;
- * la fracción que sobra se acumula para el cuadro siguiente, así la velocidad es exacta aunque
- * los cuadros no lleguen a intervalos regulares.
+ * Control de reproducción de la línea de tiempo (reproducir, pausar y velocidad), independiente de JavaFX.
+ * Convierte el tiempo real entre cuadros en ticks a simular y acumula la fracción sobrante para mantener una
+ * velocidad exacta.
+ * Requisito: G5.
  */
 public class Reproductor {
 
     /** Velocidades ofrecidas, en ticks por segundo. */
     public static final List<Integer> VELOCIDADES = List.of(1, 2, 5, 10, 20, 50, 100);
     public static final int VELOCIDAD_INICIAL = 5;
-    /** Tope de ticks por cuadro: tras una pausa larga del equipo no se salta media simulación. */
+    /** Tope de ticks por cuadro, para no saltar demasiado tras una pausa del equipo. */
     public static final int MAXIMO_POR_CUADRO = 25;
 
     private boolean reproduciendo;
@@ -33,7 +33,7 @@ public class Reproductor {
         acumulado = 0;
     }
 
-    /** Cambia entre reproducir y pausar; devuelve el nuevo estado. */
+    /** Alterna entre reproducir y pausar; devuelve el nuevo estado. */
     public boolean alternar() {
         if (reproduciendo) pausar();
         else reproducir();
@@ -50,7 +50,6 @@ public class Reproductor {
 
     /**
      * Ticks a simular tras {@code nanos} nanosegundos de tiempo real.
-     *
      * @return 0 si está en pausa; como máximo {@link #MAXIMO_POR_CUADRO}
      */
     public int ticks(long nanos) {
@@ -65,6 +64,6 @@ public class Reproductor {
         return n;
     }
 
-    /** «10 ticks/s», como se muestra en la lista. */
+    /** Etiqueta de la velocidad tal como se muestra en la lista. */
     public static String etiqueta(int ticksPorSegundo) { return ticksPorSegundo + " ticks/s"; }
 }

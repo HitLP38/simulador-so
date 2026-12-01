@@ -1,9 +1,6 @@
 package pe.uni.so.excepciones;
 
-/**
- * [M1] La página existe en el espacio virtual del proceso pero no está en un marco (bit de
- * validez en i). Es la excepción 0x0E: el SO la carga desde swap y el proceso reintenta.
- */
+/** Fallo de página (0x0E): la página pertenece al proceso pero no está en un marco. Requisito: M1. */
 public class FalloPaginaException extends SimuladorException {
     public final int pid;
     public final long pagina;

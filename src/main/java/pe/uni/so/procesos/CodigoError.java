@@ -3,9 +3,9 @@ package pe.uni.so.procesos;
 import pe.uni.so.interrupciones.TipoInterrupcion;
 
 /**
- * [P9] Códigos con los que un proceso termina por error; se guardan en la PCB (16 bits altos
- * del campo ERROR_E_INTERRUPCIONES) y en las estadísticas. E01–E03 los detecta el módulo de
- * errores (excepciones síncronas de la CPU); E04 lo produce la señal de teclado (E9).
+ * Códigos de terminación por error, guardados en la PCB. E01–E03 provienen de excepciones de la CPU; E04, de
+ * la señal de cancelación del teclado.
+ * Requisito: P9.
  */
 public enum CodigoError {
     E01(1, "Acceso ilegal a memoria", TipoInterrupcion.ACCESO_ILEGAL),
@@ -15,7 +15,7 @@ public enum CodigoError {
 
     public final int numero;
     public final String descripcion;
-    /** [P9][I1] Excepción de la CPU que lo produce; null si no viene de una excepción (E04: señal). */
+    /** Excepción de la CPU que produce el código; null para E04. */
     public final TipoInterrupcion excepcion;
 
     CodigoError(int numero, String descripcion, TipoInterrupcion excepcion) {
@@ -24,15 +24,15 @@ public enum CodigoError {
         this.excepcion = excepcion;
     }
 
-    /** [P9] Los códigos que detecta el módulo de errores (E01–E03). */
+    /** Códigos que asigna el módulo de errores (E01–E03). */
     public static final java.util.List<CodigoError> DE_EXCEPCION = java.util.List.of(E01, E02, E03);
 
-    /** [P10] Ec. 7: código del proceso errado elegido con U (un tercio cada uno). */
+    /** Ecuación 7: código del proceso con error según U (un tercio cada uno). Requisito: P10. */
     public static CodigoError conU(double u) {
         return DE_EXCEPCION.get(Math.min(DE_EXCEPCION.size() - 1, (int) Math.floor(u * DE_EXCEPCION.size())));
     }
 
-    /** «E01 · Acceso ilegal a memoria (0x0D)». */
+    /** Etiqueta descriptiva, por ejemplo «E01 · Acceso ilegal a memoria (0x0D)». */
     public String etiqueta() {
         return name() + " · " + descripcion + (excepcion == null ? "" : String.format(" (0x%02X)", excepcion.vector));
     }

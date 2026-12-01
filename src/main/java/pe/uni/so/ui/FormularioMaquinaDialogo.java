@@ -29,10 +29,10 @@ import pe.uni.so.es.VelocidadDispositivo;
 import pe.uni.so.memoria.Reemplazo;
 
 /**
- * [G5] Diálogo Nueva / Configurar máquina. Cada control solo ofrece opciones válidas (listas y
- * rangos de {@link Configuracion}); el quantum se habilita solo con Round Robin y el reemplazo
- * solo con paginación bajo demanda. «Aceptar» queda deshabilitado mientras haya errores, y los
- * avisos (máquina modesta, capacidad con el lote oficial) se actualizan al cambiar cualquier campo.
+ * Diálogo «Nueva» / «Configurar» máquina. Cada control ofrece solo opciones válidas; el quantum se habilita
+ * con Round Robin y el reemplazo con paginación bajo demanda. «Aceptar» se deshabilita mientras haya errores
+ * y los avisos se actualizan con cada cambio.
+ * Requisito: G5.
  */
 final class FormularioMaquinaDialogo extends Dialog<Maquina> {
 
@@ -60,7 +60,7 @@ final class FormularioMaquinaDialogo extends Dialog<Maquina> {
         aceptar = getDialogPane().lookupButton(aceptarTipo);
         aceptar.getStyleClass().add("boton-primario");
 
-        // ---- General
+        // General
         TextField nombre = new TextField(modelo.nombre());
         nombre.setPrefColumnCount(26);
         nombre.textProperty().addListener((o, a, v) -> cambiar(() -> modelo.nombre(v)));
@@ -72,7 +72,7 @@ final class FormularioMaquinaDialogo extends Dialog<Maquina> {
         fila(general, 0, "Nombre", nombre);
         fila(general, 1, "Semilla", semilla);
 
-        // ---- Memoria
+        // Memoria
         ComboBox<Configuracion.Ram> ram = combo(Configuracion.Ram.values(), modelo.ram(), modelo::ram);
         ComboBox<Configuracion.Pagina> pagina = combo(Configuracion.Pagina.values(), modelo.pagina(), modelo::pagina);
         ComboBox<Configuracion.Carga> carga = combo(Configuracion.Carga.values(), modelo.carga(), modelo::carga);
@@ -87,7 +87,7 @@ final class FormularioMaquinaDialogo extends Dialog<Maquina> {
         fila(memoria, 4, "Reemplazo", reemplazo);
         fila(memoria, 5, "Asignación de huecos", estrategia);
 
-        // ---- CPU y planificación
+        // CPU y planificación
         ComboBox<Configuracion.Cpu> cpu = combo(Configuracion.Cpu.values(), modelo.cpu(), modelo::cpu);
         ComboBox<Configuracion.Politica> politica = combo(Configuracion.Politica.values(), modelo.politica(), modelo::politica);
         quantum = new Spinner<>(Configuracion.QUANTUM_MINIMO, Configuracion.QUANTUM_MAXIMO, modelo.quantum());
@@ -108,7 +108,7 @@ final class FormularioMaquinaDialogo extends Dialog<Maquina> {
         fila(procesador, 3, "Cambio de contexto", costo);
         fila(procesador, 4, "Grado de multiprogramación", grado);
 
-        // ---- Dispositivos
+        // Dispositivos
         GridPane dispositivos = grilla();
         int i = 0;
         for (Dispositivo d : Dispositivo.values()) {
@@ -126,7 +126,7 @@ final class FormularioMaquinaDialogo extends Dialog<Maquina> {
         desplazable.setFitToWidth(true);
         desplazable.setPrefViewportHeight(560);
         desplazable.getStyleClass().add("formulario-scroll");
-        getDialogPane().setContent(new VBox(8, desplazable, errores));   // los errores siempre a la vista
+        getDialogPane().setContent(new VBox(8, desplazable, errores));   // los errores siempre visibles
         getDialogPane().setPrefWidth(560);
 
         refrescar();
@@ -134,7 +134,7 @@ final class FormularioMaquinaDialogo extends Dialog<Maquina> {
         setOnShown(e -> nombre.requestFocus());
     }
 
-    /** Aplica el cambio al modelo y vuelve a calcular habilitados, errores y avisos. */
+    /** Aplica el cambio al modelo y recalcula habilitados, errores y avisos. */
     private void cambiar(Runnable cambio) {
         cambio.run();
         refrescar();
@@ -155,7 +155,7 @@ final class FormularioMaquinaDialogo extends Dialog<Maquina> {
         aceptar.setDisable(!e.isEmpty());
     }
 
-    /** Lista cerrada de opciones; al elegir una, la pasa al modelo y refresca el formulario. */
+    /** Lista cerrada de opciones vinculada al modelo. */
     private <T> ComboBox<T> combo(T[] opciones, T actual, Consumer<T> alCambiar) {
         ComboBox<T> c = new ComboBox<>(FXCollections.observableArrayList(opciones));
         c.setValue(actual);
@@ -169,7 +169,7 @@ final class FormularioMaquinaDialogo extends Dialog<Maquina> {
         g.setHgap(12);
         g.setVgap(8);
         g.setPadding(new Insets(8));
-        ColumnConstraints etiquetas = new ColumnConstraints(ANCHO_ETIQUETA);   // las secciones quedan alineadas
+        ColumnConstraints etiquetas = new ColumnConstraints(ANCHO_ETIQUETA);   // secciones alineadas
         ColumnConstraints controles = new ColumnConstraints(ANCHO_CONTROL);
         g.getColumnConstraints().addAll(etiquetas, controles);
         return g;
@@ -178,7 +178,7 @@ final class FormularioMaquinaDialogo extends Dialog<Maquina> {
     private static void fila(GridPane g, int fila, String texto, Node control) {
         Label l = new Label(texto);
         l.getStyleClass().add("etiqueta-campo");
-        l.setLabelFor(control);                                       // el lector de pantalla anuncia la etiqueta (LABELED_BY)
+        l.setLabelFor(control);                                       // el lector de pantalla anuncia la etiqueta
         if (control instanceof javafx.scene.control.Control c) c.setMaxWidth(Double.MAX_VALUE);
         g.addRow(fila, l, control);
     }

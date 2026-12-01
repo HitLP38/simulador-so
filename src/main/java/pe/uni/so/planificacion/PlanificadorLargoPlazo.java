@@ -11,13 +11,11 @@ import pe.uni.so.procesos.Estado;
 import pe.uni.so.procesos.Pcb;
 
 /**
- * [P5] Planificador de largo plazo: decide qué procesos nuevos se admiten según la memoria
- * libre y el grado máximo de multiprogramación (Sesión 6; taller 2026-2, ej. 16 c).
- * Lleva la cuenta de la memoria residente que comparte con el de mediano plazo.
- *
- * <p>Dos modos: con unidades de memoria (taller ej. 16) o, [I6], con un {@link GestorMemoria}
- * real: admite solo si hay marcos libres para todas las páginas del proceso y, al admitirlo,
- * le asigna marcos y tabla de páginas.
+ * Planificador de largo plazo: admite procesos nuevos según la memoria libre y el grado máximo de
+ * multiprogramación.
+ * Opera por unidades de memoria o con un {@link GestorMemoria} real; en ese caso admite solo si hay marcos
+ * para las páginas iniciales y, al admitir, asigna marcos y tabla de páginas.
+ * Requisito: P5, I6.
  */
 public class PlanificadorLargoPlazo {
     private final GestorMemoria gestor;                    // null: modo por unidades
@@ -36,7 +34,7 @@ public class PlanificadorLargoPlazo {
 
     public PlanificadorLargoPlazo(int memoriaTotal) { this(memoriaTotal, Integer.MAX_VALUE); }
 
-    /** [I6] Admisión por marcos reales. */
+    /** Admisión por marcos reales. Requisito: I6. */
     public PlanificadorLargoPlazo(GestorMemoria gestor, int gradoMaximo) {
         if (gestor == null) throw new ParametroInvalidoException("Falta el gestor de memoria");
         if (gradoMaximo <= 0) throw new ParametroInvalidoException("El grado de multiprogramación debe ser > 0");
@@ -47,20 +45,20 @@ public class PlanificadorLargoPlazo {
 
     public PlanificadorLargoPlazo(GestorMemoria gestor) { this(gestor, Integer.MAX_VALUE); }
 
-    /** ¿Cabe el proceso ahora mismo, completamente residente? (memoria y grado de multiprogramación) */
+    /** Indica si el proceso cabe ahora, considerando memoria y grado de multiprogramación. */
     public boolean cabe(Pcb p) {
         return cabeEnMemoria(p) && residentes.size() < gradoMaximo;
     }
 
     /**
-     * [M8] ¿Hay memoria para el proceso ahora mismo, sin mirar el grado de multiprogramación? Sirve para
-     * distinguir si un proceso que no entra espera por falta de memoria o por el grado.
+     * Indica si hay memoria para el proceso sin considerar el grado; distingue la espera por memoria de la
+     * espera por grado. Requisito: M8.
      */
     public boolean cabeEnMemoria(Pcb p) {
         if (gestor != null) {
             EspacioProceso e = p.espacio();
             if (e == null) throw new EventoInvalidoException(p + " no tiene espacio de proceso para pedir marcos");
-            if (e.bloque() != gestor.mmu().bloque())                     // I4: página = marco
+            if (e.bloque() != gestor.mmu().bloque())                     // la página debe coincidir con el marco
                 throw new ParametroInvalidoException(p + ": su página (" + e.bloque() + " B) no coincide con el marco ("
                         + gestor.mmu().bloque() + " B)");
             if (!gestor.podriaCaber(p.pid, e))
@@ -72,13 +70,13 @@ public class PlanificadorLargoPlazo {
         return p.memoria <= libre();
     }
 
-    /** Admisión (momento d): si cabe, reserva su memoria y lo pasa a Listo; si no, queda en Nuevo. */
+    /** Admisión (momento d): si cabe, reserva su memoria y lo pasa a Listo; si no, permanece en Nuevo. */
     public boolean admitir(Pcb p, Colas colas) {
         if (!cabe(p)) return false;
         reservar(p);                                       // primero la memoria: si falla, el proceso sigue en Nuevo
         try {
             colas.admitir(p);
-        } catch (RuntimeException ex) {                    // no pudo pasar a Listo: se devuelve la memoria
+        } catch (RuntimeException ex) {                    // si no pudo pasar a Listo, se devuelve la memoria
             deshacerReserva(p);
             throw ex;
         }
@@ -102,7 +100,7 @@ public class PlanificadorLargoPlazo {
         }
     }
 
-    /** Libera la memoria de un proceso que terminó o que fue suspendido; nunca la de uno que aún puede ejecutar. */
+    /** Libera la memoria de un proceso terminado o suspendido. */
     public void liberar(Pcb p) {
         if (p.estado() != Estado.TERMINADO && !p.suspendido())
             throw new EventoInvalidoException("No se libera la memoria de " + p + ": está " + p.estado() + " y no suspendido");
@@ -114,7 +112,7 @@ public class PlanificadorLargoPlazo {
 
     public boolean residente(Pcb p) { return residentes.contains(p); }
 
-    /** Unidades usadas, o marcos ocupados con gestor de memoria. */
+    /** Unidades usadas o marcos ocupados. */
     public int usada() { return gestor == null ? usada : memoriaTotal - gestor.mapa().libres(); }
     public int libre() { return memoriaTotal - usada(); }
     public GestorMemoria gestor() { return gestor; }

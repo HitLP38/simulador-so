@@ -31,9 +31,9 @@ import pe.uni.so.sesion.RegistroES;
 import pe.uni.so.sesion.TablaVectores;
 
 /**
- * [I1][I2][I3][I4][P2] Vista «Interrupciones»: a la izquierda la tabla de vectores (IVT) con lo
- * atendido hasta el instante mirado; a la derecha los registros del PIC 8259 (IRR, IMR, ISR)
- * dibujados bit a bit por línea IRQ y la bitácora de interrupciones, filtrable por tipo.
+ * Vista de Interrupciones: tabla de vectores (IVT) con lo atendido hasta el instante, registros del PIC 8259
+ * (IRR, IMR, ISR) por línea IRQ y bitácora filtrable por tipo.
+ * Requisito: I1, I2, I3, I4, P2.
  */
 final class VistaInterrupciones extends SplitPane {
 
@@ -72,7 +72,7 @@ final class VistaInterrupciones extends SplitPane {
         ivt.getColumns().add(columna("Prioridad", f -> f.v().sincrona() ? "inmediata" : Integer.toString(f.v().prioridad())));
         ivt.getColumns().add(columna("Atendidas", f -> f.v().generada() ? Integer.toString(f.atendidas()) : "—"));
         ivt.getColumns().add(columna("Rutina de servicio (ISR)", f -> f.v().rutina()));
-        double[] anchos = {58, 150, 80, 40, 70, 75, 300};                 // la rutina se queda con el resto
+        double[] anchos = {58, 150, 80, 40, 70, 75, 300};                 // la columna de la rutina ocupa el resto
         for (int i = 0; i < anchos.length; i++) {
             ivt.getColumns().get(i).setPrefWidth(anchos[i]);
             if (i < anchos.length - 1) ivt.getColumns().get(i).setMinWidth(anchos[i] * 0.8);
@@ -164,7 +164,7 @@ final class VistaInterrupciones extends SplitPane {
         };
     }
 
-    /** Muestra la foto mirada (llamar solo cuando la vista está a la vista). */
+    /** Muestra la foto mirada; se llama solo con la vista visible. */
     void mostrar(RegistroES registro, Instantanea foto) {
         this.registro = registro;
         this.foto = foto;

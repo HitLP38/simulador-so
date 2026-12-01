@@ -7,15 +7,11 @@ import pe.uni.so.excepciones.EventoInvalidoException;
 import pe.uni.so.excepciones.FalloPaginaException;
 
 /**
- * [M4] Unidad de gestión de memoria. Traduce una dirección virtual del proceso en ejecución:
- * <ol>
- *   <li>Protección: la dirección y todos los bytes del acceso deben caer dentro de un mismo
- *       segmento del proceso; si no, acceso ilegal (excepción 0x0D, el proceso termina con E01).</li>
- *   <li>Página = dirección / B y desplazamiento = dirección mod B (B = 2^n: corrimiento y máscara).</li>
- *   <li>Tabla de páginas: si la página nunca se asignó (heap o pila aún no crecen hasta ahí), acceso
- *       ilegal; si está asignada pero no en un marco (bit i), fallo de página (0x0E).</li>
- *   <li>Física = marco × B + desplazamiento; se marcan los bits de referencia y modificación.</li>
- * </ol>
+ * Unidad de gestión de memoria (MMU). Traduce una dirección virtual: valida que el acceso caiga en un solo
+ * segmento (si no, 0x0D y E01); obtiene página y desplazamiento; consulta la tabla de páginas (página
+ * inexistente: acceso ilegal; página inválida: fallo 0x0E); y calcula la física como marco × B +
+ * desplazamiento, marcando los bits R y M.
+ * Requisito: M4.
  */
 public class Mmu {
 
@@ -34,7 +30,7 @@ public class Mmu {
         this.bitsDesplazamiento = Long.numberOfTrailingZeros(bloque);
     }
 
-    /** El SO registra el espacio y la tabla del proceso (lo que apunta el PTBR en el cambio de contexto). */
+    /** Registra el espacio y la tabla de páginas del proceso. */
     public void registrar(int pid, EspacioProceso espacio, TablaPaginas tabla) {
         if (espacio == null || tabla == null)
             throw new EventoInvalidoException("P" + pid + ": se requiere su espacio virtual y su tabla de páginas");
@@ -48,15 +44,17 @@ public class Mmu {
     public long pagina(long direccion) { return direccion >>> bitsDesplazamiento; }
     public long desplazamiento(long direccion) { return direccion & (bloque - 1); }
 
-    /** Traduce un acceso de lectura de 1 byte. */
+    /** Traduce una lectura de 1 byte. */
     public Traduccion traducir(int pid, long direccion) { return traducir(pid, direccion, 1, false); }
 
-    /** Traduce un acceso de {@code bytes} bytes; todos deben caer en el mismo segmento y en páginas cargadas. */
+    /**
+     * Traduce un acceso de {@code bytes} bytes, que deben caer en un mismo segmento y en páginas cargadas.
+     */
     public Traduccion traducir(int pid, long direccion, int bytes, boolean escritura) {
         validar(pid, direccion, bytes);
         Contexto c = procesos.get(pid);
         long primera = pagina(direccion), ultima = pagina(direccion + bytes - 1);
-        for (long p = primera; p <= ultima; p++)          // después: ¿están en memoria? (bit i → fallo de página)
+        for (long p = primera; p <= ultima; p++)          // luego verifica que estén en memoria (bit inválido: fallo de página)
             if (!c.tabla().entrada(p).valida()) throw new FalloPaginaException(pid, p);
         for (long p = primera; p <= ultima; p++) c.tabla().entrada(p).marcarUso(escritura);
 
@@ -65,9 +63,8 @@ public class Mmu {
     }
 
     /**
-     * Protección sin cambiar nada: el acceso debe caer entero en un segmento (taller p.1 ej. 13:
-     * dir + n ≤ límite) y todas sus páginas deben existir en la tabla; si no, acceso ilegal.
-     * [M2] Una página que no existe está más allá del heap o de la pila actuales.
+     * Valida sin modificar nada: el acceso debe caer completo en un segmento y sus páginas deben existir en
+     * la tabla; si no, es un acceso ilegal.
      */
     public void validar(int pid, long direccion, int bytes) {
         Contexto c = procesos.get(pid);

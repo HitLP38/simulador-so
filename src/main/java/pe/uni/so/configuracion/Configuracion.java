@@ -25,22 +25,22 @@ import pe.uni.so.planificacion.Srtf;
 import pe.uni.so.procesos.Pcb;
 
 /**
- * [G5] Características de la máquina simulada. Cada parámetro solo toma opciones válidas
- * (la RAM y la página son potencias de 2; el resto tiene un rango), así no existe una máquina
- * imposible. El enunciado modela un solo procesador: lo configurable de la CPU es su velocidad.
- *
- * @param ram           memoria principal
- * @param pagina        tamaño de página = tamaño de marco (B)
- * @param cpu           velocidad del procesador
- * @param politica      política de planificación de corto plazo
- * @param quantum       quantum de Round Robin, en ticks (solo se usa con Round Robin)
+ * Características de la máquina simulada. Cada parámetro solo admite valores válidos: la RAM y la página son
+ * potencias de 2 y el resto tiene un rango. Se modela un solo procesador; de la CPU solo se configura la
+ * velocidad.
+ * Requisito: G5.
+ * @param ram memoria principal
+ * @param pagina tamaño de página y de marco
+ * @param cpu velocidad del procesador
+ * @param politica política de planificación de corto plazo
+ * @param quantum quantum de Round Robin, en ticks
  * @param costoDespacho costo de cada cambio de contexto, en ms
- * @param grado         grado de multiprogramación (procesos residentes a la vez)
- * @param estrategia    estrategia de asignación de huecos
- * @param carga         carga total o paginación bajo demanda
- * @param reemplazo     algoritmo de reemplazo (solo se usa con paginación bajo demanda)
- * @param dispositivos  velocidad de cada uno de los 5 dispositivos
- * @param semilla       semilla del generador aleatorio
+ * @param grado grado de multiprogramación
+ * @param estrategia estrategia de asignación de huecos
+ * @param carga carga total o paginación bajo demanda
+ * @param reemplazo algoritmo de reemplazo de páginas (solo bajo demanda)
+ * @param dispositivos velocidad de cada dispositivo
+ * @param semilla semilla del generador aleatorio
  */
 public record Configuracion(Ram ram, Pagina pagina, Cpu cpu,
                             Politica politica, int quantum, double costoDespacho, int grado,
@@ -51,7 +51,7 @@ public record Configuracion(Ram ram, Pagina pagina, Cpu cpu,
     public static final int GRADO_MINIMO = 1, GRADO_MAXIMO = 50;
     public static final double COSTO_MAXIMO = 1.0, PASO_COSTO = 0.1;
 
-    /** Memoria principal: potencias de 2 hasta 4 GiB, el tope de las direcciones de 32 bits. */
+    /** Memoria principal: potencias de 2 hasta 4 GiB, límite de las direcciones de 32 bits. */
     public enum Ram {
         MIB_128("128 MiB", 128L << 20), MIB_256("256 MiB", 256L << 20), MIB_512("512 MiB", 512L << 20),
         GIB_1("1 GiB", 1L << 30), GIB_2("2 GiB", 2L << 30), GIB_4("4 GiB", 4L << 30);
@@ -64,7 +64,7 @@ public record Configuracion(Ram ram, Pagina pagina, Cpu cpu,
         @Override public String toString() { return etiqueta; }
     }
 
-    /** Tamaño de página y de marco: potencias de 2 entre 32 KiB y 2 MiB (requisito I2). */
+    /** Tamaño de página y de marco: potencias de 2 entre 32 KiB y 2 MiB. Requisito: I2. */
     public enum Pagina {
         KIB_32("32 KiB", 32L << 10), KIB_64("64 KiB", 64L << 10), KIB_128("128 KiB", 128L << 10),
         KIB_256("256 KiB", 256L << 10), KIB_512("512 KiB", 512L << 10),
@@ -78,7 +78,7 @@ public record Configuracion(Ram ram, Pagina pagina, Cpu cpu,
         @Override public String toString() { return etiqueta; }
     }
 
-    /** Velocidad de la CPU: cuántas instrucciones ejecuta en un tick (1 GHz = 1). */
+    /** Velocidad de la CPU: instrucciones ejecutadas por tick (1 GHz equivale a 1). */
     public enum Cpu {
         MHZ_500("500 MHz", 0.5), GHZ_1("1 GHz", 1), GHZ_2("2 GHz", 2), GHZ_3("3 GHz", 3);
 
@@ -98,7 +98,7 @@ public record Configuracion(Ram ram, Pagina pagina, Cpu cpu,
 
         Politica(String etiqueta) { this.etiqueta = etiqueta; }
 
-        /** El quantum solo se habilita con Round Robin. */
+        /** Indica si la política usa quantum (solo Round Robin). */
         public boolean usaQuantum() { return this == ROUND_ROBIN; }
 
         @Override public String toString() { return etiqueta; }
@@ -121,7 +121,7 @@ public record Configuracion(Ram ram, Pagina pagina, Cpu cpu,
 
         Carga(String etiqueta) { this.etiqueta = etiqueta; }
 
-        /** El reemplazo (FIFO o LRU) solo se habilita con paginación bajo demanda. */
+        /** Indica si la carga usa algoritmo de reemplazo (solo paginación bajo demanda). */
         public boolean usaReemplazo() { return this == BAJO_DEMANDA; }
 
         @Override public String toString() { return etiqueta; }
@@ -156,7 +156,7 @@ public record Configuracion(Ram ram, Pagina pagina, Cpu cpu,
         if (valor == null) throw new ParametroInvalidoException("Falta " + que);
     }
 
-    /** Todos los dispositivos a la misma velocidad. */
+    /** Asigna la misma velocidad a todos los dispositivos. */
     public static Map<Dispositivo, VelocidadDispositivo> dispositivos(VelocidadDispositivo v) {
         Map<Dispositivo, VelocidadDispositivo> m = new EnumMap<>(Dispositivo.class);
         for (Dispositivo d : Dispositivo.values()) m.put(d, v);
@@ -164,19 +164,18 @@ public record Configuracion(Ram ram, Pagina pagina, Cpu cpu,
     }
 
     /**
-     * Máquina del curso: 1 GiB (taller ej. 16), páginas de 64 KiB, CPU de 1 GHz (1 instrucción por
-     * tick), Round Robin con q = 4, cambio de contexto de 0,1 ms, grado 10, primer ajuste, carga
-     * total (LRU queda elegido para cuando se active la paginación bajo demanda) y semilla 42.
+     * Máquina por defecto: 1 GiB, páginas de 64 KiB, CPU de 1 GHz, Round Robin con q = 4, cambio de contexto
+     * de 0,1 ms, grado 10, primer ajuste, carga total, reemplazo LRU y semilla 42.
      */
     public static Configuracion porDefecto() {
         return new Configuracion(Ram.GIB_1, Pagina.KIB_64, Cpu.GHZ_1, Politica.ROUND_ROBIN, 4, 0.1, 10,
                 Estrategia.PRIMER_AJUSTE, Carga.TOTAL, Reemplazo.LRU, dispositivos(VelocidadDispositivo.NORMAL), 42);
     }
 
-    /** Cantidad de marcos de la RAM: RAM / B (siempre exacta, ambas son potencias de 2). */
+    /** Cantidad de marcos de la RAM (RAM / tamaño de página). */
     public int marcos() { return (int) (ram.bytes / pagina.bytes); }
 
-    /** Avisos que no impiden iniciar la máquina, pero conviene ver antes (p. ej. para la prueba de estrés). */
+    /** Advertencias que no impiden iniciar la máquina. */
     public List<String> advertencias() {
         List<String> avisos = new ArrayList<>();
         if (ram == Ram.MIB_128) avisos.add("Máquina modesta: con 128 MiB la memoria se agota con cargas grandes");
@@ -186,8 +185,8 @@ public record Configuracion(Ram ram, Pagina pagina, Cpu cpu,
     }
 
     /**
-     * Problemas que impiden simular esta carga en esta máquina: procesos sin espacio, con otro
-     * tamaño de página, más grandes que toda la RAM o, bajo demanda, menos de 1 marco por proceso.
+     * Problemas que impiden simular la carga en esta máquina: procesos sin espacio, con otro tamaño de
+     * página, mayores que la RAM o, bajo demanda, sin al menos un marco.
      */
     public List<String> problemas(List<Pcb> procesos) {
         List<String> errores = new ArrayList<>();
@@ -207,13 +206,13 @@ public record Configuracion(Ram ram, Pagina pagina, Cpu cpu,
     }
 
     /**
-     * [G5][I6] Cuántos procesos de la carga pueden estar residentes a la vez en esta máquina.
-     *
-     * @param procesos    procesos de la carga
-     * @param porGrado    límite del grado de multiprogramación
-     * @param porRam      cuántos caben en la RAM a la vez (en orden de llegada; bajo demanda, 1 marco cada uno)
-     * @param simultaneos el menor de los límites: los que pueden estar dentro a la vez
-     * @param enEspera    los que esperarían en Nuevo si llegaran todos juntos
+     * Cantidad de procesos de la carga que pueden estar residentes a la vez.
+     * Requisito: G5, I6.
+     * @param procesos procesos de la carga
+     * @param porGrado límite por grado de multiprogramación
+     * @param porRam procesos que caben a la vez en la RAM, en orden de llegada
+     * @param simultaneos menor de los dos límites
+     * @param enEspera procesos que esperarían en Nuevo si llegaran todos juntos
      */
     public record Capacidad(int procesos, int porGrado, int porRam, int simultaneos, int enEspera) {
         public String resumen() {
@@ -223,7 +222,7 @@ public record Configuracion(Ram ram, Pagina pagina, Cpu cpu,
         }
     }
 
-    /** Resumen de capacidad antes de iniciar: lo que se puede predecir y luego comprobar en la simulación. */
+    /** Resumen de capacidad previo a la simulación. */
     public Capacidad capacidad(List<Pcb> procesos) {
         List<Pcb> validos = procesos == null ? List.of() : procesos.stream()
                 .filter(p -> p.espacio() != null && p.espacio().bloque() == pagina.bytes)
@@ -267,13 +266,13 @@ public record Configuracion(Ram ram, Pagina pagina, Cpu cpu,
         return new GestorMemoria(marcos(), pagina.bytes, crearEstrategia(), carga.usaReemplazo() ? reemplazo : null);
     }
 
-    /** Arma el Kernel de esta máquina con la carga dada; antes revisa que la carga quepa en la máquina. */
+    /** Crea el Kernel de esta máquina con la carga dada, después de validar que la carga quepa. */
     public Kernel crearKernel(List<Pcb> procesos) {
         List<String> errores = problemas(procesos);
         if (!errores.isEmpty()) throw new ParametroInvalidoException("No se puede iniciar la máquina: " + String.join("; ", errores));
         PlanificadorLargoPlazo largoPlazo = new PlanificadorLargoPlazo(crearGestorMemoria(), grado);
         Kernel k = new Kernel(crearPolitica(), procesos, largoPlazo, costoDespacho, cpu.instruccionesPorTick, dispositivos);
-        k.activarErrores(new ModuloErrores(semilla));      // [P10] el 0,5 % del acumulado falla (ecuación 7)
+        k.activarErrores(new ModuloErrores(semilla));      // el módulo de errores hace fallar al 0,5 % de los procesos (ecuación 7)
         return k;
     }
 }

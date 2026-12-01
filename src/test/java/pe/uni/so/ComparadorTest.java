@@ -68,7 +68,7 @@ class ComparadorTest {
         normal.ejecutarTodo();
         Resultado r = Comparador.correr(new Escenario(Resultado.Serie.PLANIFICACION, BASE), PlanCarga.loteOficial());
         assertTrue(r.completa(), r.nota());
-        assertEquals(793, r.tFinal());                                    // el lote oficial en la máquina del curso
+        assertEquals(793, r.tFinal());                                    // el lote oficial en la máquina por defecto
         assertEquals(normal.t(), r.tFinal());
         assertEquals(20, r.procesos());
         assertEquals(Metricas.esperaMedia(normal.procesos()), r.esperaMedia(), 1e-9);
@@ -77,7 +77,7 @@ class ComparadorTest {
         assertEquals(normal.despachador().despachos(), r.cambiosContexto());
         assertEquals(normal.desalojos(), r.expropiaciones());
         assertEquals(normal.finesDeQuantum(), r.finesQuantum());
-        assertEquals(68, r.finesQuantum());                               // el TIMER del lote oficial (PR #25)
+        assertEquals(68, r.finesQuantum());                               // fines de quantum del lote oficial
         long ocupados = java.util.Arrays.stream(normal.gantt().split(" ")).filter(x -> !x.equals("-")).count();
         assertEquals(100.0 * ocupados / normal.t(), r.usoCpu(), 1e-9);
         assertEquals(normal.memoria().orElseThrow().comparaciones(), r.comparaciones());

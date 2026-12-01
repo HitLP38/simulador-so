@@ -3,9 +3,9 @@ package pe.uni.so.ui;
 import javafx.scene.paint.Color;
 
 /**
- * [G5] Colores del lienzo para cada tema. El oscuro usa el mismo azul de la plataforma (el de
- * {@code estilos.css}); el claro, grises fríos. Los colores de los 5 estados no cambian con el
- * tema: son los del modelo ({@link pe.uni.so.motor.ColorEstado}).
+ * Colores del lienzo para cada tema. Los colores de los 5 estados no cambian con el tema y provienen de
+ * {@link pe.uni.so.motor.ColorEstado}.
+ * Requisito: G5.
  */
 record Paleta(Color fondoArriba, Color fondoAbajo, Color salaArriba, Color salaAbajo, Color baldosa1, Color baldosa2,
               Color pasillo1, Color pasillo2, Color bordePasillo, Color texto, Color tenue, Color apagado, Color carril,

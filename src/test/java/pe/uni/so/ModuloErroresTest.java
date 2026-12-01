@@ -35,7 +35,10 @@ import pe.uni.so.sesion.PlanCarga;
 import pe.uni.so.sesion.RegistroES;
 import pe.uni.so.sesion.SesionSimulacion;
 
-/** [P9][P10] Módulo de errores: ecuación 7, excepción síncrona, aborto con código e inyección manual. */
+/**
+ * Pruebas del módulo de errores: ecuación 7, excepción síncrona, aborto con código e inyección manual.
+ * Requisito: P9, P10.
+ */
 class ModuloErroresTest {
 
     private static final Configuracion BASE = Configuracion.porDefecto();

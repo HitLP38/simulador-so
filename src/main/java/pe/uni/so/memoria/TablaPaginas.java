@@ -5,9 +5,9 @@ import java.util.TreeMap;
 import pe.uni.so.excepciones.EventoInvalidoException;
 
 /**
- * [M4][M1] Tabla de páginas de un proceso (Sesión 8): número de página → marco, con los bits
- * de validez, referencia y modificación. Solo guarda las páginas que el proceso tiene en su
- * espacio virtual; una página ausente o inválida produce un fallo de página.
+ * Tabla de páginas de un proceso: página → marco, con bits de validez, referencia y modificación. Una página
+ * ausente o inválida produce un fallo de página.
+ * Requisito: M1, M4.
  */
 public class TablaPaginas {
 
@@ -25,7 +25,7 @@ public class TablaPaginas {
 
     private final Map<Long, Entrada> entradas = new TreeMap<>();
 
-    /** La página queda en el marco indicado y su bit de validez pasa a v. */
+    /** Carga la página en el marco indicado y la marca válida. */
     public void cargar(long pagina, int marco) {
         if (marco < 0) throw new EventoInvalidoException("Marco negativo: " + marco);
         Entrada e = entradas.computeIfAbsent(pagina, p -> new Entrada());
@@ -35,22 +35,22 @@ public class TablaPaginas {
         e.modificada = false;
     }
 
-    /** [M1] La página existe en el espacio virtual (respaldada en swap) pero aún no tiene marco: bit i. */
+    /** Registra la página en el espacio virtual sin marco (inválida). Requisito: M1. */
     public void registrar(long pagina) {
         if (pagina < 0) throw new EventoInvalidoException("Página negativa: " + pagina);
         entradas.putIfAbsent(pagina, new Entrada());
     }
 
-    /** [M3] Carga páginas consecutivas en marcos consecutivos (un segmento en un hueco). */
+    /** Carga páginas consecutivas en marcos consecutivos. Requisito: M3. */
     public void cargarContiguo(long primeraPagina, int paginas, int primerMarco) {
         if (primeraPagina < 0 || paginas < 0 || primerMarco < 0 || (long) primerMarco + paginas - 1 > Integer.MAX_VALUE
-                || (paginas > 0 && primeraPagina > Long.MAX_VALUE - (paginas - 1L)))       // la última página no desborda long
+                || (paginas > 0 && primeraPagina > Long.MAX_VALUE - (paginas - 1L)))       // evita desbordar long en la última página
             throw new EventoInvalidoException("Rango inválido: " + paginas + " páginas desde la " + primeraPagina
                     + " en marcos desde el " + primerMarco);
         for (int i = 0; i < paginas; i++) cargar(primeraPagina + i, primerMarco + i);
     }
 
-    /** La página sale de memoria (swap-out o reemplazo): su bit de validez pasa a i. */
+    /** Saca la página de memoria y la marca inválida. */
     public void invalidar(long pagina) {
         Entrada e = entradas.get(pagina);
         if (e != null) e.valida = false;
@@ -59,7 +59,7 @@ public class TablaPaginas {
     /** Entrada de la página, o null si nunca se cargó. */
     public Entrada entrada(long pagina) { return entradas.get(pagina); }
 
-    /** [M4] Todas las entradas en orden de página (solo lectura; para la foto de la vista Memoria). */
+    /** Entradas en orden de página, solo lectura. */
     public Map<Long, Entrada> entradas() { return java.util.Collections.unmodifiableMap(entradas); }
 
     public int paginasValidas() { return (int) entradas.values().stream().filter(Entrada::valida).count(); }

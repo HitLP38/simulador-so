@@ -2,7 +2,10 @@ package pe.uni.so.es;
 
 import pe.uni.so.interrupciones.TipoInterrupcion;
 
-/** [P4][E1] Los 5 dispositivos del simulador, cada uno con su vector de interrupción. */
+/**
+ * Los 5 dispositivos del simulador, cada uno con su vector de interrupción.
+ * Requisito: P4, E1.
+ */
 public enum Dispositivo {
     TECLADO(TipoInterrupcion.TECLADO),
     DISCO(TipoInterrupcion.DISCO),
@@ -14,7 +17,7 @@ public enum Dispositivo {
 
     Dispositivo(TipoInterrupcion interrupcion) { this.interrupcion = interrupcion; }
 
-    /** Dispositivo que levanta esa IRQ, o null si el vector no es de un dispositivo (timer, excepciones). */
+    /** Dispositivo asociado a la IRQ, o null si el vector no corresponde a un dispositivo. */
     public static Dispositivo de(TipoInterrupcion t) {
         for (Dispositivo d : values()) if (d.interrupcion == t) return d;
         return null;

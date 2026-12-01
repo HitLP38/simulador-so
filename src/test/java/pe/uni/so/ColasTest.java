@@ -16,7 +16,7 @@ import pe.uni.so.procesos.Colas;
 import pe.uni.so.procesos.Estado;
 import pe.uni.so.procesos.Pcb;
 
-/** Capa TEORÍA: taller 2026-2, ejercicio 9 (movimiento entre colas con FCFS). */
+/** Pruebas del movimiento de procesos entre colas con FCFS. */
 class ColasTest {
     private final Fcfs fcfs = new Fcfs();
 
@@ -31,7 +31,7 @@ class ColasTest {
         assertEquals(teclado, ids(c.cola(Dispositivo.TECLADO)));
     }
 
-    /** Estado inicial del ejercicio: P1 ejecuta; listos [P2, P3]; P4 espera disco; P5 espera teclado. */
+    /** Estado inicial: P1 ejecuta; listos [P2, P3]; P4 espera el disco; P5 espera el teclado. */
     private Colas estadoInicial() {
         Colas c = new Colas();
         Pcb p1 = new Pcb(1, 0, 10), p2 = new Pcb(2, 0, 10), p3 = new Pcb(3, 0, 10);

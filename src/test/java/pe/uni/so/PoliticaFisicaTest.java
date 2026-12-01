@@ -109,7 +109,7 @@ class PoliticaFisicaTest {
         g.asignar(1, espacio());
         g.asignar(2, espacio());
         assertEquals(0, g.mapa().libres());
-        for (long p : PC2_26_1) g.acceder(1, p * B, 1, false);       // P1 recorre la cadena de la PC2 con LRU
+        for (long p : PC2_26_1) g.acceder(1, p * B, 1, false);       // P1 recorre la cadena de referencias con LRU
         assertEquals(9, g.fallosPagina());
         assertEquals(List.of(), g.marcosDe(2).stream().filter(m -> m != null).toList());   // P2 no perdió nada
         assertEquals(3, g.marcosDe(1).stream().filter(m -> m != null).count());

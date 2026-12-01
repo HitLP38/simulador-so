@@ -10,7 +10,7 @@ import javafx.scene.layout.VBox;
 import pe.uni.so.configuracion.Configuracion;
 import pe.uni.so.configuracion.FichaMaquina;
 
-/** [G5] Ficha de la máquina en tarjetas por sección (Memoria, CPU, Dispositivos, Simulación). */
+/** Ficha de la máquina en tarjetas por sección. Requisito: G5. */
 final class PanelFicha {
 
     private PanelFicha() {}

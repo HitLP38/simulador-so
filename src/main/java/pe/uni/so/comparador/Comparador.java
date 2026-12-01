@@ -22,34 +22,27 @@ import pe.uni.so.sesion.PlanCarga;
 import pe.uni.so.sesion.SesionSimulacion;
 
 /**
- * [P17][M8][G1] Comparador de configuraciones: corre la <b>misma carga</b> (lote oficial o N
- * aleatorios con semilla) con varias políticas de planificación y con varias estrategias de
- * asignación de memoria, y mide cada corrida. Es la base de las tablas del informe y de la prueba
- * de estrés de 1000 procesos.
- *
- * <p>Dos series: en la de planificación cambia solo la política (la memoria queda como en la
- * máquina); en la de memoria cambia solo la estrategia (la política queda como en la máquina).
- * Cada corrida usa procesos nuevos, sin fotos ni vista (modo rápido del Kernel). No depende de
- * JavaFX.
+ * Comparador de configuraciones: corre la misma carga con varias políticas y estrategias de memoria y mide
+ * cada corrida.
+ * Genera dos series (planificación y memoria); cada corrida usa procesos nuevos y el modo rápido del Kernel,
+ * sin fotos.
+ * Requisito: P17, M8, G1.
  */
 public final class Comparador {
 
-    /** Una configuración a correr y la serie a la que pertenece. */
+    /** Configuración a correr y serie a la que pertenece. */
     public record Escenario(Resultado.Serie serie, Configuracion configuracion) {
         public Escenario {
             if (serie == null || configuracion == null) throw new ParametroInvalidoException("Falta la serie o la configuración del escenario");
         }
     }
 
-    /** Tope de seguridad de cada corrida (el mismo de la sesión). */
+    /** Tope de ticks de cada corrida. */
     public static final int LIMITE_TICKS = SesionSimulacion.LIMITE_TICKS;
 
     private Comparador() {}
 
-    /**
-     * Escenarios de la comparación sobre la máquina {@code base}: una corrida por cada política
-     * marcada y una por cada estrategia marcada, en el orden de las opciones.
-     */
+    /** Escenarios sobre la máquina base: una corrida por política y una por estrategia seleccionadas. */
     public static List<Escenario> escenarios(Configuracion base, Collection<Politica> politicas, Collection<Estrategia> estrategias) {
         if (base == null) throw new ParametroInvalidoException("Falta la máquina base de la comparación");
         EnumSet<Politica> ps = politicas == null || politicas.isEmpty() ? EnumSet.noneOf(Politica.class) : EnumSet.copyOf(politicas);
@@ -73,9 +66,9 @@ public final class Comparador {
 
     /**
      * Corre los escenarios en orden.
-     *
-     * @param alTerminar recibe cada resultado apenas termina su corrida (para mostrar el avance); puede ser null
-     * @param cancelado  se consulta antes de cada corrida; si da true, se devuelve lo hecho hasta ahí; puede ser null
+     * @param alTerminar recibe cada resultado al terminar su corrida; puede ser null
+     * @param cancelado se consulta antes de cada corrida; si devuelve true, se devuelve lo avanzado; puede
+     * ser null
      */
     public static List<Resultado> correr(List<Escenario> escenarios, PlanCarga carga, Consumer<Resultado> alTerminar,
                                          BooleanSupplier cancelado) {
@@ -91,7 +84,7 @@ public final class Comparador {
         return resultados;
     }
 
-    /** Una corrida completa del escenario con procesos nuevos de la carga. */
+    /** Ejecuta una corrida completa del escenario con procesos nuevos de la carga. */
     public static Resultado correr(Escenario e, PlanCarga carga) {
         Configuracion c = e.configuracion();
         String politica = c.politica() == Politica.ROUND_ROBIN ? c.politica().etiqueta + " (q = " + c.quantum() + ")" : c.politica().etiqueta;
@@ -129,16 +122,16 @@ public final class Comparador {
         double uso = t == 0 ? 0 : 100.0 * ocupados / t;
         double throughput = t == 0 ? 0 : 100.0 * Metricas.throughput(terminados, t);
 
-        // [M8] Memoria: comparaciones de búsqueda, fragmentación por tick, espera por memoria y fallos de página. Los
-        // fallos solo aparecen bajo demanda: en la corrida automática los provoca la DMA de cada E/S (E7).
+        // Métricas de memoria. Los fallos de página solo ocurren bajo demanda, al transferir el búfer de cada
+        // E/S por DMA.
         GestorMemoria gm = k.memoria().orElse(null);
         long comparaciones = gm == null ? 0 : gm.comparaciones();
         List<GestorMemoria.Muestra> muestras = k.historialMemoria();
         double externa = muestras.stream().mapToInt(GestorMemoria.Muestra::fragmentacionExterna).average().orElse(0);
         int externaMax = muestras.stream().mapToInt(GestorMemoria.Muestra::fragmentacionExterna).max().orElse(0);
         double interna = muestras.stream().mapToLong(GestorMemoria.Muestra::desperdicioInterno).average().orElse(0) / 1024.0;
-        // Solo las esperas por falta de memoria: las del grado de multiprogramación y las de quien espera detrás
-        // de otro (orden de llegada) no dependen de la estrategia y quedan fuera.
+        // Solo cuentan las esperas por falta de memoria; las debidas al grado o al orden de llegada no
+        // dependen de la estrategia.
         Map<Integer, Integer> porMemoria = k.esperasPorMemoria();
         int esperaron = porMemoria.size();
         long ticksEnNuevo = porMemoria.values().stream().mapToLong(Integer::longValue).sum();

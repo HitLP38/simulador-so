@@ -69,15 +69,12 @@ import pe.uni.so.sesion.SesionSimulacion;
 import pe.uni.so.sesion.Vista;
 
 /**
- * [G5] Espacio de trabajo de una máquina, al estilo de Logisim. Una sola línea de cabecera
- * (menús Simulación y Ver, vista, controles, velocidad, zoom, ⓘ y tema); a la izquierda el
- * explorador; al centro la arena del kernel; a la derecha las pestañas Propiedades y PCB; debajo
- * de la arena el panel «Eventos y E/S» (cola de eventos E/S, señales, eventos varios); al pie la
- * línea de tiempo, la leyenda y la barra de estado. Cada panel se oculta desde su propia barra y
- * vuelve desde el menú Ver; la arena ocupa el espacio libre. Toda la lógica vive en
- * {@code pe.uni.so.sesion}; esta clase solo arma controles.
- *
- * <p>Atajos: Espacio ▶/⏸ · → +1 tick · ← −1 tick · Inicio reiniciar · Fin hasta el final · F ajustar.
+ * Espacio de trabajo de una máquina: cabecera con menús y controles, explorador a la izquierda, arena del
+ * kernel al centro, pestañas de propiedades y PCB a la derecha, panel «Eventos y E/S» debajo de la arena y,
+ * al pie, línea de tiempo, leyenda y barra de estado. Los paneles se ocultan y se restauran desde el menú
+ * Ver. La lógica está en {@code pe.uni.so.sesion}.
+ * Atajos: Espacio reproducir/pausar, → +1 tick, ← −1 tick, Inicio reiniciar, Fin hasta el final, F ajustar.
+ * Requisito: G5.
  */
 final class VentanaMaquina {
 
@@ -102,7 +99,7 @@ final class VentanaMaquina {
     private final Button reiniciar = boton("⏮", "Volver a t = 0 (Inicio)");
     private final Button alFinal = boton("⏭", "Simular hasta que terminen todos (Fin)");
     private final Button ingresar = boton("＋ Proceso", "Ingresar un proceso (usuario) en el instante simulado (P)");
-    private final BooleanProperty sinError = new SimpleBooleanProperty(true);   // [P9] ¿«Provocar error» deshabilitado?
+    private final BooleanProperty sinError = new SimpleBooleanProperty(true);   // «Provocar error» deshabilitado
     private final Button generar = boton("＋ N", "Generar N procesos aleatorios (SO) desde el tick siguiente (G)");
     private final PlanCarga plan;
     private TreeItem<Nodo> nodoProcesos;
@@ -111,7 +108,7 @@ final class VentanaMaquina {
     private final Label estado = new Label();
     private final Label zoom = new Label();
     private final SplitPane centro = new SplitPane();
-    private final StackPane contenedorVista = new StackPane();     // la arena o la vista de la vista elegida
+    private final StackPane contenedorVista = new StackPane();     // contiene la arena o la vista elegida
     private final VistaProcesos vistaProcesos = new VistaProcesos(this::elegirProceso);
     private final VistaMemoria vistaMemoria = new VistaMemoria(this::elegirProceso);
     private final VistaES vistaES = new VistaES(this::elegirProceso);
@@ -122,12 +119,12 @@ final class VentanaMaquina {
     private boolean moviendoLinea;
     private long ultimoCuadro;
 
-    /** Nodo del explorador: una vista, un proceso o un título. */
+    /** Nodo del explorador: vista, proceso o título. */
     private record Nodo(String texto, Vista vista, int pid) {
         @Override public String toString() { return texto; }
     }
 
-    /** Ticks que «Hasta el final» simula por cuadro antes de devolver el control a JavaFX. */
+    /** Ticks que simula «Hasta el final» por cuadro antes de devolver el control a JavaFX. */
     private static final int LOTE_HASTA_EL_FINAL = 400;
     private boolean corriendoLotes;
     private final AnimationTimer lotes = new AnimationTimer() {
@@ -157,12 +154,12 @@ final class VentanaMaquina {
         panelPropiedades = armarPropiedades();
     }
 
-    /** Arma la ventana de la máquina con la carga elegida en la ventana de carga, en t = 0. */
+    /** Crea la ventana de la máquina con la carga elegida, en t = 0. */
     static Stage crear(Maquina maquina, PlanCarga plan) { return new VentanaMaquina(maquina, plan).armar(); }
 
     private Stage armar() {
         BorderPane raiz = new BorderPane();
-        raiz.setTop(barraHerramientas());                               // una sola línea: menús y todos los controles
+        raiz.setTop(barraHerramientas());                               // una sola línea con menús y controles
         verExplorador.addListener((o, a, v) -> mostrarPanel(panelExplorador, true, v));
         verPropiedades.addListener((o, a, v) -> mostrarPanel(panelPropiedades, false, v));
         contenedorVista.getChildren().setAll(lienzo);
@@ -196,7 +193,7 @@ final class VentanaMaquina {
         ventana.setMinWidth(900);
         ventana.setMinHeight(560);
         ventana.setScene(escena);
-        ventana.setMaximized(true);                                     // la barra de título y sus botones siempre a la vista
+        ventana.setMaximized(true);                                     // la barra de título queda visible
         ventana.setOnHidden(e -> {
             animacion.stop();
             lotes.stop();
@@ -205,9 +202,9 @@ final class VentanaMaquina {
         return ventana;
     }
 
-    // ---------------------------------------------------------------- armado
+    // Armado
 
-    /** Menús desplegables Simulación y Ver (las opciones que no caben en la barra). */
+    /** Menús Simulación y Ver. */
     private MenuBar menus() {
         MenuItem reproducirMenu = item("Reproducir / pausar", "Espacio", this::alternarReproduccion);
         MenuItem avanzarMenu = item("Avanzar 1 tick", "→", () -> accion(() -> sesion.avanzar(1)));
@@ -247,7 +244,7 @@ final class VentanaMaquina {
         return m;
     }
 
-    /** Oculta o muestra un panel lateral; el lienzo se queda con el espacio libre. */
+    /** Oculta o muestra un panel lateral; el lienzo ocupa el espacio libre. */
     private void mostrarPanel(Node panel, boolean izquierda, boolean visible) {
         if (!visible) centro.getItems().remove(panel);
         else if (!centro.getItems().contains(panel)) {
@@ -255,7 +252,7 @@ final class VentanaMaquina {
             else centro.getItems().add(panel);
         }
         boolean exp = centro.getItems().contains(panelExplorador), props = centro.getItems().contains(panelPropiedades);
-        if (exp && props) centro.setDividerPositions(0.18, 0.78);       // los divisores se recalculan según lo visible
+        if (exp && props) centro.setDividerPositions(0.18, 0.78);       // divisores según los paneles visibles
         else if (exp) centro.setDividerPositions(0.18);
         else if (props) centro.setDividerPositions(0.78);
     }
@@ -288,7 +285,7 @@ final class VentanaMaquina {
         velocidad.valueProperty().addListener((o, a, v) -> {
             if (v == null) return;
             reproductor.velocidad(v);
-            if (reproductor.reproduciendo()) lienzo.velocidadReproduccion(v);   // las fichas caminan al ritmo de la reproducción
+            if (reproductor.reproduciendo()) lienzo.velocidadReproduccion(v);   // las fichas se mueven al ritmo de la reproducción
         });
 
         reproducir.getStyleClass().add("boton-primario");
@@ -311,7 +308,7 @@ final class VentanaMaquina {
         etiquetaVista.setLabelFor(selectorVista);
         Region hueco = new Region();
         HBox.setHgrow(hueco, Priority.ALWAYS);
-        Label info = new Label("ⓘ");                                    // nombre y características de la máquina, sin ocupar espacio
+        Label info = new Label("ⓘ");                                    // nombre y características de la máquina
         info.getStyleClass().add("info-maquina");
         info.setTooltip(new Tooltip(maquina.nombre() + "\n" + FichaMaquina.resumen(maquina.configuracion())
                 + "\nCarga: " + plan.descripcion()));
@@ -350,9 +347,8 @@ final class VentanaMaquina {
     }
 
     /**
-     * Panel derecho con pestañas: Propiedades (de la máquina o del proceso elegido), Procesos (la
-     * cola de procesos/PCB completa) y Kernel (señales, eventos varios, dispositivos y despachador,
-     * que en la arena son módulos compactos).
+     * Panel derecho con pestañas: Propiedades, Procesos (tabla de PCB) y Kernel (señales, eventos varios,
+     * dispositivos y despachador).
      */
     private Node armarPropiedades() {
         Tab tabPropiedades = new Tab("Propiedades", desplazable(propiedades));
@@ -376,7 +372,7 @@ final class VentanaMaquina {
         return d;
     }
 
-    /** Tabla de la cola de procesos (un PCB por fila); elegir una fila elige el proceso. */
+    /** Tabla de procesos (un PCB por fila); elegir una fila selecciona el proceso. */
     private TableView<Instantanea.Proceso> armarTablaPcb() {
         tablaPcb.getColumns().setAll(List.of(
                 columna("PID", p -> "P" + p.pid(), 48),
@@ -406,7 +402,7 @@ final class VentanaMaquina {
         return c;
     }
 
-    /** Columna del estado con un punto del color del estado. */
+    /** Columna del estado con un indicador de color. */
     private static TableColumn<Instantanea.Proceso, String> columnaEstado() {
         TableColumn<Instantanea.Proceso, String> c = columna("Estado", p -> MapaEstados.titulo(p.estado()), 96);
         c.setCellFactory(col -> new TableCell<>() {
@@ -429,10 +425,10 @@ final class VentanaMaquina {
             if (moviendoLinea) return;
             int t = (int) Math.round(v.doubleValue());
             instante.setText("t = " + t + " / " + sesion.maximoAlcanzado());
-            if (!linea.isValueChanging()) irALinea(t);                // clic o teclado: salta ya
+            if (!linea.isValueChanging()) irALinea(t);                // clic o teclado: salto inmediato
         });
         linea.valueChangingProperty().addListener((o, a, arrastrando) -> {
-            if (arrastrando) pausar();                                     // que la corrida no mueva la línea
+            if (arrastrando) pausar();                                     // el arrastre pausa la reproducción
             else irALinea((int) Math.round(linea.getValue()));            // al soltar: un solo salto
         });
         instante.getStyleClass().add("instante");
@@ -456,7 +452,7 @@ final class VentanaMaquina {
         Label marca = new Label("marca (expropiado, fin de quantum, …)", punto);
         marca.getStyleClass().add("leyenda-item");
         Rectangle borde = new Rectangle(12, 12, Color.TRANSPARENT);
-        borde.setStroke(Color.web("#94a3b8"));                         // se ve en los dos temas
+        borde.setStroke(Color.web("#94a3b8"));                         // visible en ambos temas
         Label cambio = new Label("cambió en este tick", borde);
         cambio.getStyleClass().add("leyenda-item");
         Label dorada = new Label("lo elegiría el planificador", muestraDorada());
@@ -472,12 +468,11 @@ final class VentanaMaquina {
         return pie;
     }
 
-    // ---------------------------------------------------------------- reacciones
+    // Reacciones
 
-    /** Muestra una foto: lienzo, explorador, propiedades, línea de tiempo y barra de estado. */
     /**
-     * [P18] El explorador lista los procesos de la foto mirada: crece con los ingresos y, si se
-     * mira un instante anterior a un ingreso, no muestra los que aún no existían.
+     * Lista en el explorador los procesos de la foto mirada; no muestra los que aún no habían ingresado.
+     * Requisito: P18.
      */
     private void sincronizarExplorador(Instantanea foto) {
         if (foto.procesos().size() == itemsProceso.size()) return;      // los procesos solo se agregan al final
@@ -491,7 +486,7 @@ final class VentanaMaquina {
         nodoProcesos.getChildren().setAll(hijos);
     }
 
-    /** [P18] «+ Proceso»: pausa y pide los datos de un proceso que ingresa el usuario. */
+    /** «+ Proceso»: pausa y pide los datos de un proceso ingresado por el usuario. Requisito: P18. */
     private void ingresarProceso() {
         if (ingresar.isDisabled()) return;
         pausar();
@@ -499,14 +494,17 @@ final class VentanaMaquina {
                 accion(() -> sesion.ingresarManual(d.llegada(), d.burst(), d.kib() * 1024L, d.prioridad())));
     }
 
-    /** [P14] «Generar N»: pausa y pide cuántos procesos aleatorios crea el SO. */
+    /** «Generar N»: pausa y pide la cantidad de procesos aleatorios. Requisito: P14. */
     private void generarProcesos() {
         if (generar.isDisabled()) return;
         pausar();
         IngresoDialogo.generar(ventana).ifPresent(n -> accion(() -> sesion.generar(n)));
     }
 
-    /** [P9] «Provocar error» (demo): el proceso en CPU falla en su próxima instrucción con el código elegido. */
+    /**
+     * «Provocar error»: el proceso en CPU falla en su próxima instrucción con el código elegido. Requisito:
+     * P9.
+     */
     private void provocarError() {
         if (sinError.get()) return;
         pausar();
@@ -514,12 +512,16 @@ final class VentanaMaquina {
         IngresoDialogo.provocarError(ventana, pid).ifPresent(c -> accion(() -> sesion.provocarError(c)));
     }
 
-    /** [P17][M8][G1] «Comparar configuraciones»: pausa y abre el comparador con la máquina y la carga abiertas. */
+    /**
+     * «Comparar configuraciones»: pausa y abre el comparador con la máquina y la carga abiertas. Requisito:
+     * P17, M8, G1.
+     */
     private void compararConfiguraciones() {
         pausar();
         ComparadorDialogo.abrir(ventana, maquina, plan);
     }
 
+    /** Muestra la foto en el lienzo, el explorador, las propiedades, la línea de tiempo y la barra de estado. */
     private void mostrar(Instantanea foto) {
         sincronizarExplorador(foto);
         lienzo.mostrar(foto);
@@ -539,7 +541,7 @@ final class VentanaMaquina {
         actualizandoTabla = false;
         panelEventos.mostrar(foto, sesion.finesDeQuantum(foto.t()));
         moviendoLinea = true;
-        linea.setMax(Math.max(1, sesion.maximoAlcanzado()));      // re-simular un tick antiguo no acorta la línea
+        linea.setMax(Math.max(1, sesion.maximoAlcanzado()));      // volver a simular no acorta la línea de tiempo
         linea.setValue(foto.t());
         moviendoLinea = false;
         instante.setText("t = " + foto.t() + " / " + sesion.maximoAlcanzado());
@@ -574,7 +576,7 @@ final class VentanaMaquina {
         }
     }
 
-    /** Pinta filas agrupadas por sección en un VBox (pestañas Propiedades y Kernel). */
+    /** Muestra filas agrupadas por sección en un VBox. */
     private static void pintar(VBox destino, String titulo, List<Propiedades.Fila> filas) {
         Label encabezado = new Label(titulo);
         encabezado.getStyleClass().add("titulo-tarjeta");
@@ -593,7 +595,7 @@ final class VentanaMaquina {
             }
             Label clave = new Label(f.clave());
             clave.getStyleClass().add("etiqueta-campo");
-            clave.setMinWidth(Region.USE_PREF_SIZE);                       // la clave nunca se recorta; el valor se ajusta
+            clave.setMinWidth(Region.USE_PREF_SIZE);                       // la clave no se recorta; el valor se ajusta
             Label valor = new Label(f.valor());
             valor.getStyleClass().add("valor-campo");
             valor.setWrapText(true);
@@ -619,7 +621,7 @@ final class VentanaMaquina {
         else if (item == null && pid == Instantanea.NINGUNO) explorador.getSelectionModel().clearSelection();   // un nuevo clic vuelve a elegirlo
     }
 
-    /** Salta al tick elegido en la línea de tiempo (una vez por clic o al soltar el arrastre). */
+    /** Salta al tick elegido en la línea de tiempo. */
     private void irALinea(int t) {
         if (t == sesion.vista().t()) return;
         pausar();
@@ -627,8 +629,8 @@ final class VentanaMaquina {
     }
 
     /**
-     * «Hasta el final» en lotes de {@link #LOTE_HASTA_EL_FINAL} ticks por cuadro: la ventana se
-     * sigue repintando y el mismo botón (o Fin) lo detiene. Una corrida larga no congela la interfaz.
+     * «Hasta el final» por lotes de {@link #LOTE_HASTA_EL_FINAL} ticks por cuadro, para que la interfaz no se
+     * congele; el mismo botón lo detiene.
      */
     private void alternarHastaElFinal() {
         if (corriendoLotes) {
@@ -653,16 +655,16 @@ final class VentanaMaquina {
 
     private void elegirVista(Vista v) {
         lienzo.vista(v);
-        if (v == Vista.PROCESOS) {                                     // [P16] Gantt, bitácora y métricas
+        if (v == Vista.PROCESOS) {                                     // Gantt, bitácora y métricas
             contenedorVista.getChildren().setAll(vistaProcesos);
             vistaProcesos.mostrar(sesion.registro(), sesion.vista());
-        } else if (v == Vista.MEMORIA) {                               // [M1][M3][M4][M7] marcos, tablas y traductor
+        } else if (v == Vista.MEMORIA) {                               // marcos, tablas y traductor
             contenedorVista.getChildren().setAll(vistaMemoria);
             vistaMemoria.mostrar(sesion.vista());
-        } else if (v == Vista.ENTRADA_SALIDA) {                        // [E1][E6] dispositivos, colas y su Gantt
+        } else if (v == Vista.ENTRADA_SALIDA) {                        // dispositivos, colas y su Gantt
             contenedorVista.getChildren().setAll(vistaES);
             vistaES.mostrar(sesion.registroES(), sesion.vista());
-        } else if (v == Vista.INTERRUPCIONES) {                        // [I1]–[I4] IVT, PIC y bitácora
+        } else if (v == Vista.INTERRUPCIONES) {                        // IVT, PIC y bitácora
             contenedorVista.getChildren().setAll(vistaInterrupciones);
             vistaInterrupciones.mostrar(sesion.registroES(), sesion.vista());
         } else if (!contenedorVista.getChildren().contains(lienzo)) contenedorVista.getChildren().setAll(lienzo);
@@ -696,7 +698,7 @@ final class VentanaMaquina {
         Object destino = e.getTarget();                                   // los controles usan sus propias teclas
         if (destino instanceof ComboBoxBase<?> || destino instanceof TextInputControl || destino instanceof Spinner<?>) return;
         if (destino instanceof ButtonBase && (e.getCode() == KeyCode.SPACE || e.getCode() == KeyCode.ENTER)) return;
-        if (destino instanceof TableView<?> && (e.getCode().isArrowKey() || e.getCode().isNavigationKey())) return;   // flechas, Inicio, Fin, RePág, AvPág
+        if (destino instanceof TableView<?> && (e.getCode().isArrowKey() || e.getCode().isNavigationKey())) return;   // flechas, Inicio, Fin, RePág y AvPág
         switch (e.getCode()) {
             case SPACE -> alternarReproduccion();
             case RIGHT -> { if (!pasoAdelante.isDisabled()) accion(() -> sesion.avanzar(1)); }
@@ -731,9 +733,9 @@ final class VentanaMaquina {
         }
     }
 
-    // ---------------------------------------------------------------- auxiliares
+    // Auxiliares
 
-    /** Círculo con un número, como la insignia de prioridad de cada ficha. */
+    /** Círculo con un número, como la insignia de prioridad. */
     private static Node insigniaMuestra() {
         Circle c = new Circle(8, Color.web("#0b1120"));
         c.setStroke(Color.web("#94a3b8"));

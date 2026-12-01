@@ -1,8 +1,7 @@
 package pe.uni.so.motor;
 
 /**
- * [P16] Patrón Observer: la interfaz se suscribe al Kernel y recibe una {@link Instantanea} al
- * cerrar cada tick. El Kernel no conoce a las vistas; solo avisa a quien se haya suscrito.
+ * Observador de ticks (patrón Observer): recibe una {@link Instantanea} al cerrar cada tick. Requisito: P16.
  */
 @FunctionalInterface
 public interface ObservadorTick {

@@ -6,9 +6,9 @@ import pe.uni.so.procesos.Estado;
 import pe.uni.so.procesos.Pcb;
 
 /**
- * [P17] Indicadores con las definiciones del taller 2026-2 (tabla de convenciones):
- * retorno = fin − llegada; espera = tiempo en la cola de listos; respuesta = primera CPU − llegada;
- * utilización útil = CPU útil / intervalo × 100; throughput = finalizados / intervalo.
+ * Indicadores de planificación: retorno = fin − llegada; espera = tiempo en listos; respuesta = primera CPU −
+ * llegada; utilización útil = CPU útil / intervalo × 100; throughput = finalizados / intervalo.
+ * Requisito: P17.
  */
 public final class Metricas {
     private Metricas() { }
@@ -25,7 +25,7 @@ public final class Metricas {
         return procesos.stream().mapToInt(Pcb::respuesta).average().orElse(0);
     }
 
-    /** Porcentaje del intervalo observado en que la CPU hizo trabajo útil. */
+    /** Porcentaje del intervalo en que la CPU hizo trabajo útil. */
     public static double utilizacionUtil(List<Pcb> procesos, int intervalo) {
         validar(intervalo);
         int cpuUtil = procesos.stream().mapToInt(Pcb::cpu).sum();

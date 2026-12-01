@@ -15,24 +15,22 @@ import java.util.List;
 import pe.uni.so.excepciones.ParametroInvalidoException;
 
 /**
- * [G1] Exporta la comparación a CSV para las tablas del informe: UTF-8 con BOM (Excel reconoce
- * las tildes) y separador «;». Primero va el bloque de parámetros (máquina, carga, semilla,
- * procesos) y luego una fila por corrida con todas las {@link Columna}s.
- *
- * <p>El separador decimal es el de la configuración regional (en una PC en español, la coma),
- * para que Excel lea los números como números. Nunca puede ser el «;».
+ * Exporta la comparación a CSV: UTF-8 con BOM, separador «;» y separador decimal de la configuración
+ * regional.
+ * El archivo comienza con un bloque de parámetros y continúa con una fila por corrida.
+ * Requisito: G1.
  */
 public final class ExportadorCsv {
 
     public static final char SEPARADOR = ';';
     private static final String BOM = "﻿";
 
-    /** Parámetros de la comparación que encabezan el archivo. */
+    /** Parámetros que encabezan el archivo. */
     public record Parametros(String maquina, String carga, long semilla, int procesos) {}
 
     private final char decimal;
 
-    /** Con el separador decimal de la configuración regional. */
+    /** Usa el separador decimal de la configuración regional. */
     public ExportadorCsv() { this(DecimalFormatSymbols.getInstance().getDecimalSeparator()); }
 
     public ExportadorCsv(char decimal) {
@@ -41,7 +39,7 @@ public final class ExportadorCsv {
         this.decimal = decimal;
     }
 
-    /** El contenido del CSV (sin BOM). */
+    /** Contenido del CSV, sin BOM. */
     public String texto(Parametros p, List<Resultado> resultados) {
         if (p == null) throw new ParametroInvalidoException("Faltan los parámetros de la comparación");
         if (resultados == null || resultados.isEmpty()) throw new ParametroInvalidoException("No hay resultados para exportar");
@@ -73,9 +71,8 @@ public final class ExportadorCsv {
     }
 
     /**
-     * Escribe el CSV (con BOM). Primero escribe un temporal en la misma carpeta y solo cuando se cerró bien
-     * reemplaza el archivo (de forma atómica si el sistema de archivos lo permite): si algo falla, el CSV
-     * anterior queda intacto y el temporal se borra.
+     * Escribe el CSV con BOM mediante un archivo temporal que reemplaza al destino solo si se cerró
+     * correctamente.
      */
     public void escribir(Path archivo, Parametros p, List<Resultado> resultados) throws IOException {
         String contenido = texto(p, resultados);
@@ -94,7 +91,7 @@ public final class ExportadorCsv {
                 Files.move(temporal, destino, StandardCopyOption.REPLACE_EXISTING);
             }
         } finally {
-            Files.deleteIfExists(temporal);                    // tras un move correcto ya no existe
+            Files.deleteIfExists(temporal);
         }
     }
 
@@ -112,9 +109,8 @@ public final class ExportadorCsv {
     }
 
     /**
-     * Entre comillas si lleva separador, comillas o saltos de línea (RFC 4180). Un texto que empieza
-     * con = + - @ lleva un apóstrofo delante para que Excel no lo tome como fórmula (los números del
-     * comparador nunca son negativos).
+     * Escapa la celda según RFC 4180 y antepone un apóstrofo a los textos que Excel interpretaría como
+     * fórmula.
      */
     static String celda(String s) {
         if (s == null) return "";

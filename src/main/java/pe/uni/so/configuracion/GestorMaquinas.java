@@ -9,10 +9,10 @@ import java.util.Set;
 import pe.uni.so.excepciones.EventoInvalidoException;
 
 /**
- * [G5] Lógica del gestor de máquinas (la ventana tipo VirtualBox que se abre al iniciar la app),
- * separada de JavaFX para poder probarla. Sobre {@link RepositorioMaquinas} agrega lo que la
- * interfaz necesita: qué máquina preseleccionar, validar el nombre mientras se escribe, renombrar
- * al configurar, sugerir el nombre de una copia y no tocar una máquina que está abierta.
+ * Lógica del gestor de máquinas, independiente de JavaFX. Sobre {@link RepositorioMaquinas} resuelve la
+ * selección inicial, la validación del nombre, el renombrado, el nombre de las copias y el bloqueo de las
+ * máquinas abiertas.
+ * Requisito: G5.
  */
 public class GestorMaquinas {
 
@@ -28,13 +28,10 @@ public class GestorMaquinas {
 
     public RepositorioMaquinas repositorio() { return repositorio; }
 
-    /** La máquina por defecto primero y luego las demás por nombre. */
+    /** Máquina por defecto primero y luego las demás por nombre. */
     public List<Maquina> maquinas() { return repositorio.listar(); }
 
-    /**
-     * Índice a seleccionar en la lista: el de la máquina con ese nombre si aún existe (tras
-     * crear, editar o clonar) y, si no, 0, la máquina por defecto (así se abre la app).
-     */
+    /** Índice a seleccionar: el de la máquina con ese nombre si existe; si no, 0 (la máquina por defecto). */
     public int indiceASeleccionar(String nombre) {
         if (nombre == null) return 0;
         List<Maquina> lista = maquinas();
@@ -43,16 +40,15 @@ public class GestorMaquinas {
         return 0;
     }
 
-    /** Archivos que no se pudieron leer, con el motivo; la interfaz los muestra aparte. */
+    /** Archivos que no se pudieron leer, con el motivo. */
     public Map<Path, String> archivosDanados() { return repositorio.archivosDanados(); }
 
     public void eliminarArchivoDanado(Path archivo) { repositorio.eliminarArchivoDanado(archivo); }
 
     /**
-     * Error del nombre que se escribe en el formulario, o vacío si se puede usar.
-     *
-     * @param nombre       lo escrito
-     * @param nombreActual nombre de la máquina que se configura, o null si es una máquina nueva
+     * Error del nombre escrito en el formulario, o vacío si es válido.
+     * @param nombre texto escrito
+     * @param nombreActual nombre de la máquina que se configura, o null si es nueva
      */
     public Optional<String> errorNombre(String nombre, String nombreActual) {
         if (nombre == null || nombre.isBlank()) return Optional.of("Escribe un nombre para la máquina");
@@ -74,7 +70,7 @@ public class GestorMaquinas {
         return Optional.empty();
     }
 
-    /** Guarda una máquina nueva con escritura exclusiva; el nombre no debe estar usado. */
+    /** Guarda una máquina nueva con escritura exclusiva. */
     public Maquina crear(Maquina m) {
         exigirNombre(m.nombre(), null);
         repositorio.crear(m);
@@ -82,9 +78,8 @@ public class GestorMaquinas {
     }
 
     /**
-     * Guarda los cambios de una máquina. Con el mismo nombre reemplaza su archivo; con otro
-     * nombre crea el archivo nuevo de forma exclusiva (no pisa uno creado entre medio) y luego
-     * borra el anterior: si la escritura falla, la máquina original sigue intacta.
+     * Guarda los cambios de una máquina. Si cambia el nombre, crea el archivo nuevo de forma exclusiva y
+     * luego borra el anterior, de modo que un fallo no altera la máquina original.
      */
     public Maquina actualizar(String nombreActual, Maquina nueva) {
         Maquina actual = repositorio.buscar(nombreActual)
@@ -100,10 +95,7 @@ public class GestorMaquinas {
         return nueva;
     }
 
-    /**
-     * Nombre libre para la copia: «Copia de X», «Copia de X (2)», … recortando X si hace falta
-     * para no pasar de {@link Maquina#LARGO_MAXIMO_NOMBRE} caracteres.
-     */
+    /** Nombre libre para una copia: «Copia de X», «Copia de X (2)», …, recortado al largo máximo. */
     public String nombreParaCopia(String origen) {
         for (int n = 1; ; n++) {
             String sufijo = n == 1 ? "" : " (" + n + ")";
@@ -129,22 +121,22 @@ public class GestorMaquinas {
         repositorio.eliminar(nombre);
     }
 
-    /** Vuelve la máquina por defecto a la de fábrica (no se puede si está abierta). */
+    /** Restaura la máquina por defecto; no se permite si está abierta. */
     public Maquina restaurarPorDefecto() {
         exigirCerrada(Maquina.NOMBRE_POR_DEFECTO, "restaurar");
         return repositorio.restaurarPorDefecto();
     }
 
-    // ---------------------------------------------------------------- máquinas abiertas
+    // Máquinas abiertas
 
-    /** Registra que la máquina se abrió (botón Iniciar); devuelve false si ya estaba abierta. */
+    /** Registra la apertura de la máquina; devuelve false si ya estaba abierta. */
     public boolean abrir(String nombre) { return abiertas.add(RepositorioMaquinas.clave(nombre)); }
 
     public void cerrar(String nombre) { abiertas.remove(RepositorioMaquinas.clave(nombre)); }
 
     public boolean estaAbierta(String nombre) { return abiertas.contains(RepositorioMaquinas.clave(nombre)); }
 
-    // ---------------------------------------------------------------- auxiliares
+    // Auxiliares
 
     private void exigirNombre(String nombre, String nombreActual) {
         errorNombre(nombre, nombreActual).ifPresent(e -> { throw new EventoInvalidoException(e); });

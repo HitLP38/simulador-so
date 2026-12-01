@@ -1,9 +1,8 @@
 package pe.uni.so.aleatorio;
 
 /**
- * Generador congruencial lineal (ecuación 1 del informe):
- * X(n+1) = (1664525 X(n) + 1013904223) mod 2^32,  U = X / 2^32.
- * Misma semilla => mismos resultados (reproducibilidad).
+ * Generador congruencial lineal (ecuación 1): X(n+1) = (1664525·X(n) + 1013904223) mod 2³², U = X / 2³².
+ * La misma semilla produce la misma secuencia, lo que hace reproducible cada simulación.
  */
 public class Lcg {
     private long x;

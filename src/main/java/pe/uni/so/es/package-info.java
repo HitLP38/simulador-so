@@ -1,5 +1,5 @@
 /**
- * Paquete D (E/S): GestorES, Dispositivo, Controlador y AdministradorSenales.
- * Pendiente según la ruta de trabajo (requisitos E1-E11). Reutilizar el modelo PIC/IVT de la expo 2.
+ * Entrada y salida: dispositivos, gestor de E/S, bloque de petición y señales del teclado.
+ * Requisito: E1–E11.
  */
 package pe.uni.so.es;

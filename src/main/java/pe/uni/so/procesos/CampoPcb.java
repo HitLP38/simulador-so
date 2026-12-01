@@ -1,9 +1,9 @@
 package pe.uni.so.procesos;
 
 /**
- * [P3] Disposición en memoria de la PCB: 22 campos con su desplazamiento en bytes.
- * La tabla de PCB vive en la región del kernel: PCB(pid) = base_tabla + pid × 128.
- * Los campos agrupados (registros, burst, prioridad) ocupan varios bytes contiguos.
+ * Disposición en memoria de la PCB: 22 campos con su desplazamiento en bytes. La tabla de PCB está en la
+ * región del kernel: PCB(pid) = base_tabla + pid × 128.
+ * Requisito: P3.
  */
 public enum CampoPcb {
     PID(0x00, "PID"),
@@ -29,7 +29,7 @@ public enum CampoPcb {
     PEDIDOS_ES(0x5C, "Pedidos de E/S pendientes"),
     ERROR_E_INTERRUPCIONES(0x60, "Código de error y contador de interrupciones");
 
-    /** Bytes reservados por PCB en la tabla (los 22 campos usan 100; el resto queda libre). */
+    /** Bytes reservados por PCB (los 22 campos usan 100). */
     public static final int TAMANO_PCB = 128;
 
     public final int desplazamiento;
@@ -40,12 +40,12 @@ public enum CampoPcb {
         this.descripcion = descripcion;
     }
 
-    /** Bytes que ocupa: hasta el siguiente campo; el último ocupa 4. */
+    /** Bytes que ocupa el campo: hasta el siguiente; el último ocupa 4. */
     public int tamano() {
         CampoPcb[] c = values();
         return ordinal() + 1 < c.length ? c[ordinal() + 1].desplazamiento - desplazamiento : 4;
     }
 
-    /** Dirección física de la PCB de un proceso dentro de la región del kernel. */
+    /** Dirección física de la PCB de un proceso en la región del kernel. */
     public static int direccion(int baseTabla, int pid) { return baseTabla + pid * TAMANO_PCB; }
 }

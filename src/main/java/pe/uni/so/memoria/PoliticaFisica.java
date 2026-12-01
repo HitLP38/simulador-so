@@ -9,26 +9,24 @@ import java.util.Map;
 import pe.uni.so.excepciones.ParametroInvalidoException;
 
 /**
- * [M7] Política de asignación de memoria física (Sesión 8).
- * <ul>
- *   <li>Asignación proporcional: el proceso i recibe fᵢ = ⌊(sᵢ / S)·m⌋ marcos (mínimo 1), donde sᵢ son
- *       sus páginas, S la suma de páginas de todos y m los marcos de la RAM.</li>
- *   <li>Reemplazo local: cuando un proceso usó toda su cuota, un fallo de página expulsa una página
- *       suya (FIFO o LRU), nunca la de otro proceso.</li>
- * </ul>
- * Cada objeto lleva los marcos de un proceso, numerados de 0 a cuota − 1 (posiciones locales).
+ * Política de asignación de memoria física por proceso: asignación proporcional fᵢ = ⌊(sᵢ / S)·m⌋ (mínimo 1)
+ * y reemplazo local FIFO o LRU dentro de la cuota.
+ * Los marcos se numeran localmente de 0 a cuota − 1.
+ * Requisito: M7.
  */
 public class PoliticaFisica {
 
-    /** Resultado de una referencia: si hubo fallo, en qué marco local quedó la página y a quién expulsó (−1: a nadie). */
+    /**
+     * Resultado de una referencia: si hubo fallo, el marco local usado y la página expulsada (−1 si ninguna).
+     */
     public record Referencia(boolean fallo, int marco, long victima) {}
 
     private final Reemplazo reemplazo;
-    private final long[] paginas;          // página que ocupa cada marco local (−1: libre)
+    private final long[] paginas;          // página de cada marco local (−1: libre)
     private final long[] ultimoUso;        // LRU: instante de la última referencia
-    private final long[] llegada;          // FIFO: instante en que se cargó
-    private final Map<Long, Integer> ubicacion = new HashMap<>();   // página → marco local: búsqueda en O(1)
-    private int ocupados;                  // los marcos libres se llenan en orden 0, 1, 2…
+    private final long[] llegada;          // FIFO: instante de carga
+    private final Map<Long, Integer> ubicacion = new HashMap<>();   // página → marco local
+    private int ocupados;                  // los marcos libres se ocupan en orden
     private long reloj;
     private int fallos, reemplazos;
 
@@ -43,9 +41,8 @@ public class PoliticaFisica {
     }
 
     /**
-     * [M7] Cuotas proporcionales fᵢ = ⌊(sᵢ / S)·m⌋, con un mínimo de 1 marco por proceso.
-     * Los marcos que sobran por el redondeo quedan libres; si el mínimo de 1 hace que la suma
-     * pase de m, se descuenta de las cuotas más grandes hasta que la suma sea m.
+     * Cuotas proporcionales con mínimo de 1 marco. Los marcos sobrantes por redondeo quedan libres; si el
+     * mínimo hace superar m, se descuenta de las cuotas mayores.
      */
     public static int[] cuotas(int[] paginas, int m) {
         if (paginas == null || paginas.length == 0) throw new ParametroInvalidoException("No hay procesos para repartir marcos");
@@ -58,7 +55,7 @@ public class PoliticaFisica {
         int[] f = new int[paginas.length];
         long suma = 0;
         for (int i = 0; i < paginas.length; i++) suma += f[i] = (int) Math.max(1, paginas[i] * (long) m / total);
-        while (suma > m) {                                 // el mínimo de 1 puede pasarse de m: se quita al de mayor cuota
+        while (suma > m) {                                 // el mínimo puede superar m: se descuenta de la mayor cuota
             int mayor = 0;
             for (int i = 1; i < f.length; i++) if (f[i] > f[mayor]) mayor = i;
             f[mayor]--;
@@ -68,8 +65,8 @@ public class PoliticaFisica {
     }
 
     /**
-     * El proceso referencia una página. Si está en un marco es un acierto (LRU actualiza su último
-     * uso); si no, es un fallo: ocupa un marco libre de la cuota o reemplaza a la víctima del algoritmo.
+     * Referencia una página: si está en un marco es un acierto; si no, ocupa un marco libre o reemplaza a la
+     * víctima.
      */
     public Referencia referenciar(long pagina) {
         if (pagina < 0) throw new ParametroInvalidoException("Página negativa: " + pagina);
@@ -96,7 +93,7 @@ public class PoliticaFisica {
         return new Referencia(true, marco, victima);
     }
 
-    /** Marco local de la víctima: la que llegó primero (FIFO) o la usada hace más tiempo (LRU). */
+    /** Marco de la víctima: la más antigua (FIFO) o la de uso más lejano (LRU). */
     private int victima() {
         long[] criterio = reemplazo == Reemplazo.FIFO ? llegada : ultimoUso;
         int v = 0;
@@ -104,19 +101,19 @@ public class PoliticaFisica {
         return v;
     }
 
-    /** Contenido de cada marco local (null: libre), como las columnas de la tabla de la PC2. */
+    /** Contenido de cada marco local (null: libre). */
     public List<Long> marcos() {
         List<Long> foto = new ArrayList<>();
         for (long p : paginas) foto.add(p < 0 ? null : p);
         return Collections.unmodifiableList(foto);
     }
 
-    /** [M7] Página que saldría con el próximo fallo (FIFO: la más antigua; LRU: la menos usada), o −1 si aún hay marcos libres. */
+    /** Página que saldría con el próximo fallo, o −1 si hay marcos libres. */
     public long proximaVictima() { return ocupados < paginas.length ? -1 : paginas[victima()]; }
 
     public Reemplazo reemplazo() { return reemplazo; }
     public int cuota() { return paginas.length; }
-    /** [P16] Marcos de la cuota que ya tienen una página. */
+    /** Marcos de la cuota ocupados. */
     public int ocupados() { return ocupados; }
     public int fallos() { return fallos; }
     public int reemplazos() { return reemplazos; }

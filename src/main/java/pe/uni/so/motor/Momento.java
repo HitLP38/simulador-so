@@ -1,9 +1,9 @@
 package pe.uni.so.motor;
 
 /**
- * [P6] Los 5 momentos en que se invoca al planificador de corto plazo (Sesión 6,
- * «Esquemas de planificación»). En a y e el propio proceso deja la CPU, así que siempre hay
- * que elegir a otro; b, c y d son los que vuelven expropiativo al planificador.
+ * Los 5 momentos en que se invoca al planificador de corto plazo. En a y e el proceso deja la CPU; b, c y d
+ * permiten la expropiación.
+ * Requisito: P6.
  */
 public enum Momento {
     A("el proceso en ejecución pide E/S y pasa a Bloqueado"),
@@ -16,6 +16,6 @@ public enum Momento {
 
     Momento(String descripcion) { this.descripcion = descripcion; }
 
-    /** b, c y d: con una política expropiativa se compara el candidato contra el que ejecuta. */
+    /** Indica si el momento permite expropiar (b, c y d). */
     public boolean puedeExpropiar() { return this == B || this == C || this == D; }
 }

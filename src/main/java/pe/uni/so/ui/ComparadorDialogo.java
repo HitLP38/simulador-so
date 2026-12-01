@@ -53,10 +53,10 @@ import pe.uni.so.excepciones.SimuladorException;
 import pe.uni.so.sesion.PlanCarga;
 
 /**
- * [P17][M8][G1] Ventana «Comparar configuraciones»: corre la misma carga con las políticas y las
- * estrategias marcadas, en un hilo aparte con barra de avance y «Cancelar», muestra una fila por
- * corrida con la mejor celda de cada columna resaltada dentro de su serie y exporta la tabla a CSV.
- * No toca la simulación de la máquina abierta: cada corrida usa un Kernel propio.
+ * Ventana «Comparar configuraciones»: corre la misma carga con las políticas y estrategias marcadas en un
+ * hilo aparte, con barra de avance y cancelación. Muestra una fila por corrida, resalta la mejor celda de
+ * cada serie y exporta a CSV. Cada corrida usa un Kernel propio y no afecta a la máquina abierta.
+ * Requisito: P17, M8, G1.
  */
 final class ComparadorDialogo {
 
@@ -79,7 +79,7 @@ final class ComparadorDialogo {
     private final char decimal = DecimalFormatSymbols.getInstance().getDecimalSeparator();
     private VBox opciones;
     private Task<List<Resultado>> tarea;
-    /** Opciones de la última corrida: el CSV lleva sus parámetros aunque luego se cambien las casillas. */
+    /** Opciones de la última corrida, usadas en los parámetros del CSV. */
     private OpcionesComparacion corridas;
 
     private ComparadorDialogo(Maquina maquina, PlanCarga planMaquina) {
@@ -87,7 +87,7 @@ final class ComparadorDialogo {
         this.planMaquina = planMaquina;
     }
 
-    /** Abre la ventana del comparador para la máquina abierta y su carga. */
+    /** Abre el comparador para la máquina abierta y su carga. */
     static void abrir(Window duenio, Maquina maquina, PlanCarga plan) {
         new ComparadorDialogo(maquina, plan).armar(duenio).show();
     }
@@ -113,7 +113,7 @@ final class ComparadorDialogo {
         return ventana;
     }
 
-    // ---------------------------------------------------------------- opciones
+    // Opciones
 
     private VBox opciones() {
         ToggleGroup grupo = new ToggleGroup();
@@ -124,7 +124,7 @@ final class ComparadorDialogo {
         n.getValueFactory().setValue(OpcionesComparacion.nInicial(planMaquina));
         semilla.getValueFactory().setValue((int) Math.min(Integer.MAX_VALUE, OpcionesComparacion.semillaInicial(planMaquina)));
         n.setPrefWidth(100);
-        semilla.setPrefWidth(135);                                     // caben las 10 cifras de Integer.MAX_VALUE
+        semilla.setPrefWidth(135);                                     // ancho suficiente para 10 cifras
         n.disableProperty().bind(cargaMaquina.selectedProperty());
         semilla.disableProperty().bind(cargaMaquina.selectedProperty());
         Label nl = new Label("N"), sl = new Label("semilla");
@@ -175,7 +175,7 @@ final class ComparadorDialogo {
         return l;
     }
 
-    // ---------------------------------------------------------------- tabla
+    // Tabla
 
     private TableView<Resultado> tabla() {
         tabla.getStyleClass().addAll("tabla-pcb", "tabla-comparador");
@@ -207,7 +207,7 @@ final class ComparadorDialogo {
 
     private TableColumn<Resultado, Resultado> numero(Columna c) {
         TableColumn<Resultado, Resultado> col = new TableColumn<>();
-        Label cabecera = new Label(c.etiqueta);                          // cabecera con ayuda: qué valor es mejor
+        Label cabecera = new Label(c.etiqueta);                          // cabecera con ayuda: indica qué valor es mejor
         cabecera.setTooltip(new Tooltip(c.etiqueta + (!c.comparable() ? " (no se compara)"
                 : c.menorEsMejor ? " — menor es mejor" : " — mayor es mejor")
                 + (!c.comparable() || c.serie == null ? "" : "\nSe resalta en la serie de " + c.serie.etiqueta.toLowerCase())));
@@ -228,7 +228,7 @@ final class ComparadorDialogo {
         return col;
     }
 
-    // ---------------------------------------------------------------- barra inferior
+    // Barra inferior
 
     private HBox barraInferior() {
         correr.getStyleClass().add("boton-primario");
@@ -254,7 +254,7 @@ final class ComparadorDialogo {
         return b;
     }
 
-    /** Habilita «Correr» según las casillas y, si la tabla está vacía y no hay un mensaje final, muestra el resumen. */
+    /** Habilita «Correr» según las casillas y muestra el resumen si la tabla está vacía. */
     private void actualizarEstado() {
         if (tarea != null && tarea.isRunning()) return;
         habilitarCorrer();
@@ -272,7 +272,7 @@ final class ComparadorDialogo {
         return lista;
     }
 
-    // ---------------------------------------------------------------- correr
+    // Corrida
 
     private void correr() {
         OpcionesComparacion o;
@@ -296,7 +296,7 @@ final class ComparadorDialogo {
                 updateProgress(0, total);
                 updateMessage("Corriendo 1 de " + total + "…");
                 return Comparador.correr(escenarios, carga, r -> {
-                    if (isCancelled()) return;                          // la corrida que terminó después de «Cancelar» no entra
+                    if (isCancelled()) return;                          // una corrida terminada después de cancelar no se agrega
                     hechas[0]++;
                     Task<List<Resultado>> esta = this;
                     Platform.runLater(() -> {
@@ -339,12 +339,12 @@ final class ComparadorDialogo {
             enMarcha(false);
             estado.setText(mensaje.get());
             exportar.setDisable(filas.isEmpty());
-            habilitarCorrer();                                          // sin pisar el mensaje final («Cancelado: 0 de …»)
+            habilitarCorrer();                                          // conserva el mensaje final
             tabla.refresh();
         });
     }
 
-    // ---------------------------------------------------------------- CSV
+    // CSV
 
     private void exportar() {
         if (filas.isEmpty() || corridas == null) return;

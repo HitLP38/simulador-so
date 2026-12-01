@@ -7,9 +7,9 @@ import pe.uni.so.procesos.Colas;
 import pe.uni.so.procesos.Pcb;
 
 /**
- * [P8] Despachador: transfiere la CPU al proceso que elige el planificador.
- * El planificador (la política) decide QUIÉN ejecuta; el despachador hace el cambio de contexto
- * sobre las colas reales y su costo no cuenta como tiempo útil (taller 2026-2, ej. 17 c).
+ * Despachador: entrega la CPU al proceso elegido por la política. La política decide quién ejecuta; el
+ * despachador realiza el cambio de contexto sobre las colas, y su costo no cuenta como tiempo útil.
+ * Requisito: P8.
  */
 public class Despachador {
     private final double costo;          // ms por despacho, incluido el inicial
@@ -26,10 +26,9 @@ public class Despachador {
     public double costo() { return costo; }
 
     /**
-     * Cambio de contexto en el orden del taller, ej. 10 b. Si la CPU está ocupada, el proceso
-     * saliente se guarda y vuelve a listos (expropiación o fin de quantum); si quedó libre por
-     * bloqueo o finalización, solo se carga el entrante. Devuelve el instante en que el entrante
-     * empieza a ejecutar, o {@code t} sin costo si no hay a quién despachar.
+     * Cambio de contexto: si la CPU está ocupada, guarda el proceso saliente y lo devuelve a listos; luego
+     * carga el entrante. Devuelve el instante en que el entrante empieza a ejecutar, o {@code t} si no hay a
+     * quién despachar.
      */
     public double despachar(Colas colas, PoliticaPlanificacion politica, double t) {
         Pcb saliente = colas.enCpu();
@@ -56,12 +55,12 @@ public class Despachador {
         return tiempoUtil / (tiempoUtil + tiempoDespacho());
     }
 
-    /** Régimen sostenido de ciclos q + c (taller ej. 11 a): útil = q / (q + c). */
+    /** Fracción útil en régimen de ciclos q + c: q / (q + c). */
     public static double fraccionUtilCiclo(double quantum, double costo) {
         return quantum / (quantum + costo);
     }
 
-    /** Menor quantum con sobrecosto c / (q + c) ≤ máximo (taller ej. 11 c). */
+    /** Menor quantum que mantiene el sobrecosto c / (q + c) bajo el máximo indicado. */
     public static double quantumMinimo(double costo, double sobrecostoMaximo) {
         return costo * (1 - sobrecostoMaximo) / sobrecostoMaximo;
     }

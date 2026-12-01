@@ -37,79 +37,66 @@ import pe.uni.so.procesos.Pcb;
 import pe.uni.so.procesos.PedidoES;
 
 /**
- * [P6] Núcleo del simulador: avanza un tick a la vez y decide CUÁNDO se llama al planificador.
- * Cada momento a–e tiene su propio método y deja un evento en la bitácora.
- *
- * <p>Orden de un tick (el mismo de {@code SimuladorCpu}, que validan las pruebas del taller):
- * primero se registran todos los eventos del instante t (fin de E/S, llegadas y timer) y
- * recién después se toma UNA decisión de planificación; luego se ejecuta una instrucción.
- * Así un proceso que llega en t compite por la CPU en ese mismo t.
- *
- * <p>Contexto no expropiativo: en b, c y d el proceso solo se encola. Contexto expropiativo
- * (SRTF, Prioridad E): en c y d el candidato se compara contra el que ejecuta. El timer (b)
- * expropia siempre que haya otro proceso listo, porque el quantum ya se agotó.
- *
- * <p>[E5][E6] Cada tick: llegadas (d), IRQ de fin de E/S que entrega el PIC (c), una decisión de
- * planificación, una instrucción y un tick de trabajo de cada dispositivo. Un dispositivo que
- * termina en el tick t levanta su IRQ, y el proceso vuelve a Listo en t + 1.
- *
- * <p>[P7] El quantum se toma al despachar: cambiarlo en plena simulación rige desde el
- * siguiente despacho. [P8] La CPU entra en modo KERNEL con cada tick, llamada al sistema o IRQ,
- * y vuelve a USUARIO cuando el despachador entrega la CPU a un proceso.
- *
- * <p>[P16] Al cerrar cada tick toma una {@link Instantanea} (foto inmutable de CPU, colas, PCB,
- * PIC, dispositivos y memoria), la guarda en el historial y avisa a los {@link ObservadorTick}
- * suscritos (patrón Observer). Las vistas solo leen esas fotos.
+ * Núcleo del simulador: avanza un tick a la vez y decide cuándo se invoca al planificador de corto plazo.
+ * Cada momento (a–e) tiene su método y registra un evento en la bitácora.
+ * Orden del tick: llegadas (d), interrupciones de fin de E/S (c), una única decisión de planificación (b o
+ * despacho), una instrucción, un tick de trabajo de cada dispositivo, avance del reloj y llamada al sistema
+ * pendiente (a). Un proceso que llega en t compite por la CPU en t; un dispositivo que termina en t devuelve
+ * el proceso a Listo en t + 1.
+ * El quantum se fija al despachar. La CPU pasa a modo KERNEL en cada tick, llamada al sistema o IRQ, y vuelve
+ * a USUARIO al despachar. Al cerrar cada tick se toma una {@link Instantanea} y se notifica a los
+ * {@link ObservadorTick} (patrón Observer).
+ * Requisito: P6, P7, P8, P16, E5, E6.
  */
 public class Kernel {
 
-    /** [P16] Una vista falló al recibir la foto del instante t; la simulación siguió. */
+    /** Fallo de una vista al recibir la foto del instante t; la simulación continúa. */
     public record FalloObservador(int t, ObservadorTick observador, RuntimeException error) {}
 
-    /** Un evento de la bitácora: en qué instante, qué momento y a qué proceso le ocurrió. */
+    /** Evento de la bitácora: instante, momento y proceso afectado. */
     public record Evento(int t, Momento momento, Pcb proceso, String detalle) {
         @Override public String toString() { return "t=" + t + " (" + momento + ") " + proceso + ": " + detalle; }
     }
 
     private final PoliticaPlanificacion politica;
     private final PlanificadorLargoPlazo largoPlazo;       // null: memoria sin límite
-    private final Map<Integer, Integer> ticksPorMemoria = new HashMap<>();   // [M8] pid → ticks sin entrar por memoria
-    private int ultimoRechazoPid = -1, ultimoRechazoT = -1;                  // [M8] último rechazo contado (pid, t)
+    private final Map<Integer, Integer> ticksPorMemoria = new HashMap<>();   // pid → ticks sin entrar por falta de memoria
+    private int ultimoRechazoPid = -1, ultimoRechazoT = -1;                  // último rechazo contado (pid, t)
     private final Colas colas = new Colas();
     private final Despachador despachador;
-    private final double instruccionesPorTick;             // [G5] velocidad de la CPU
+    private final double instruccionesPorTick;             // velocidad de la CPU
     private final List<Pcb> procesos;
     private final List<Pcb> porLlegar;
     private final List<Evento> bitacora = new ArrayList<>();
-    private final List<GestorMemoria.Muestra> historialMemoria = new ArrayList<>();   // [I6]
-    private final ControladorInterrupciones pic = new ControladorInterrupciones();   // [P2]
-    private final GestorES gestorES = new GestorES(colas, pic);                     // [E5]
+    private final List<GestorMemoria.Muestra> historialMemoria = new ArrayList<>();
+    private final ControladorInterrupciones pic = new ControladorInterrupciones();
+    private final GestorES gestorES = new GestorES(colas, pic);
     private final StringBuilder gantt = new StringBuilder();
     private int t, usado, desalojos;
-    private int quantumDespacho;                           // [P7] el quantum vigente se fija al despachar
-    private Modo modo = Modo.KERNEL;                        // [P8] bit de modo de la CPU
+    private int quantumDespacho;                           // quantum vigente, fijado al despachar
+    private Modo modo = Modo.KERNEL;                        // bit de modo de la CPU
     private boolean revisarExpropiacion;                   // hubo un momento c o d en este instante
-    private Pcb pedidoAlTerminarTick;                      // [E2] proceso que llegó al instante de su pedido de E/S
-    private static final int BYTES_POR_PEDIDO = 512;       // un sector por pedido planificado
+    private Pcb pedidoAlTerminarTick;                      // proceso que llegó a su pedido de E/S en este tick
+    private static final int BYTES_POR_PEDIDO = 512;       // un sector por pedido
 
-    /** [P16] Fotos que se conservan para retroceder en la línea de tiempo (las más antiguas se descartan). */
+    /** Fotos conservadas para la línea de tiempo; las más antiguas se descartan. */
     public static final int CAPACIDAD_HISTORIAL = 2_000;
     private final List<Instantanea> historial = new ArrayList<>();
     private final List<ObservadorTick> observadores = new ArrayList<>();
     private int capacidadHistorial = CAPACIDAD_HISTORIAL;
     private Instantanea ultima;
-    private boolean conFotos = true;                       // [P17][M8] el comparador las apaga para correr rápido
-    private int llamadasSistema;                           // [E2][P16] int 0x80 acumuladas, para la bitácora
-    private int finesQuantum;                              // [P17] interrupciones del TIMER por fin de quantum, acumuladas
-    private int dmaLecturas, dmaEscrituras;                // [E7] transferencias por DMA al cerrar la E/S
-    private ModuloErrores moduloErrores;                   // [P9][P10] null: ningún proceso falla solo
-    private final Map<TipoInterrupcion, Integer> excepciones = new EnumMap<>(TipoInterrupcion.class);   // [P9] por vector
-    private int inicioTick;                                // primer evento de la bitácora que aún no sale en una foto
-    private Pcb ejecuto;                                   // quien usó la CPU en el tick (celda del Gantt)
+    private boolean conFotos = true;                       // desactivado por el comparador para mayor velocidad
+    private int llamadasSistema;                           // llamadas 0x80 acumuladas
+    private int finesQuantum;                              // fines de quantum acumulados
+    private int dmaLecturas, dmaEscrituras;                // transferencias por DMA al cerrar la E/S
+    private ModuloErrores moduloErrores;                   // null: ningún proceso falla por sí solo
+    private final Map<TipoInterrupcion, Integer> excepciones = new EnumMap<>(TipoInterrupcion.class);   // excepciones atendidas por vector
+    private int inicioTick;                                // primer evento de la bitácora aún no incluido en una foto
+    private Pcb ejecuto;                                   // proceso que usó la CPU en el tick
     private final Set<Integer> expropiadosTick = new HashSet<>(), finQuantumTick = new HashSet<>();
     private GestorMemoria.Muestra ultimaMuestra;
-    private List<Integer> esperanAdmision = List.of();     // ya intentaron entrar y siguen en Nuevo
-    /** [P16] Fallos de vistas que se conservan (los más antiguos se descartan; el total se sigue contando). */
+    private List<Integer> esperanAdmision = List.of();     // procesos que intentaron entrar y siguen en Nuevo
+    /** Fallos de vistas conservados; los más antiguos se descartan. */
     public static final int MAX_FALLOS_OBSERVADORES = 100;
     private final ArrayDeque<FalloObservador> fallosObservadores = new ArrayDeque<>();
     private long totalFallosObservadores;
@@ -119,8 +106,8 @@ public class Kernel {
     }
 
     /**
-     * [G5] Kernel de una máquina configurada: costo de cada cambio de contexto (ms) y velocidad de
-     * la CPU en instrucciones por tick (0,5 = una instrucción cada dos ticks).
+     * Kernel de una máquina configurada, con el costo del cambio de contexto (ms) y la velocidad de la CPU en
+     * instrucciones por tick. Requisito: G5.
      */
     public Kernel(PoliticaPlanificacion politica, List<Pcb> procesos, PlanificadorLargoPlazo largoPlazo,
                   double costoDespacho, double instruccionesPorTick) {
@@ -128,8 +115,8 @@ public class Kernel {
     }
 
     /**
-     * [G5] Igual que el anterior, con la velocidad de cada dispositivo. Se aplica antes de la foto
-     * inicial, para que t = 0 ya muestre la máquina tal como se configuró.
+     * Igual que el anterior, con la velocidad de cada dispositivo, aplicada antes de la foto inicial.
+     * Requisito: G5.
      */
     public Kernel(PoliticaPlanificacion politica, List<Pcb> procesos, PlanificadorLargoPlazo largoPlazo,
                   double costoDespacho, double instruccionesPorTick, Map<Dispositivo, VelocidadDispositivo> velocidades) {
@@ -140,25 +127,24 @@ public class Kernel {
         this.instruccionesPorTick = instruccionesPorTick;
         this.politica = politica;
         this.largoPlazo = largoPlazo;
-        this.procesos = new ArrayList<>(List.copyOf(procesos));   // [P18] crece con los ingresos en plena corrida
+        this.procesos = new ArrayList<>(List.copyOf(procesos));   // crece con los procesos ingresados durante la simulación
         this.porLlegar = new ArrayList<>(procesos);
-        porLlegar.sort(Comparator.comparingInt(p -> p.llegada));   // estable: respeta el orden de ingreso
+        porLlegar.sort(Comparator.comparingInt(p -> p.llegada));   // ordenamiento estable: respeta el orden de ingreso
         if (largoPlazo != null && largoPlazo.gestor() != null && largoPlazo.gestor().bajoDemanda()) {
-            Map<Integer, EspacioProceso> espacios = new LinkedHashMap<>();   // [M7] cuotas proporcionales al inicio
+            Map<Integer, EspacioProceso> espacios = new LinkedHashMap<>();   // cuotas proporcionales iniciales
             for (Pcb p : procesos) if (p.espacio() != null) espacios.put(p.pid, p.espacio());
             if (!espacios.isEmpty()) largoPlazo.gestor().repartirCuotas(espacios);
         }
         velocidades.forEach(gestorES::fijarVelocidad);
         if (gestorMemoriaOpcional() != null) ultimaMuestra = gestorMemoriaOpcional().muestra(0);
-        guardar(capturar());                               // [P16] foto inicial: t = 0, todos en Nuevo
+        guardar(capturar());                               // foto inicial: t = 0, todos en Nuevo
     }
 
     public Kernel(PoliticaPlanificacion politica, List<Pcb> procesos) { this(politica, procesos, null); }
 
     /**
-     * [P9][P10] Activa el módulo de errores: cada proceso que el módulo elija (ecuación 7, 0,5 % del
-     * acumulado) falla en su instrucción sorteada. Se aplica a los procesos que aún no ejecutaron y a
-     * los que se ingresen después. Lo llama la configuración de la máquina al crear el kernel.
+     * Activa el módulo de errores: cada proceso elegido por la ecuación 7 falla en la instrucción sorteada.
+     * Se aplica a los procesos que aún no ejecutaron y a los que ingresen después. Requisito: P9, P10.
      */
     public void activarErrores(ModuloErrores modulo) {
         if (modulo == null) throw new ParametroInvalidoException("Falta el módulo de errores");
@@ -175,33 +161,28 @@ public class Kernel {
     }
 
     /**
-     * [P9] Inyección manual para la demo: el proceso en ejecución falla al ejecutar su próxima
-     * instrucción con el código dado (E01–E03), en el próximo tick en que use la CPU. Es una acción
-     * manual (no sale de la semilla): para volver a verla hay que repetirla en el mismo tick.
-     *
+     * Hace fallar al proceso en ejecución en su próxima instrucción con el código dado (E01–E03). No depende
+     * de la semilla.
+     * Requisito: P9.
      * @return el proceso que fallará
      */
     public Pcb provocarError(CodigoError codigo) {
         Pcb p = exigirEnCpu("provocar un error");
-        p.planificarFallo(p.ejecutadas() + 1, codigo);     // valida el código y que aún le queden instrucciones
+        p.planificarFallo(p.ejecutadas() + 1, codigo);     // valida el código y que queden instrucciones
         return p;
     }
 
-    /** [P9][I1] Excepciones de la CPU atendidas, por vector (0x00, 0x06, 0x0D). */
+    /** Excepciones de la CPU atendidas, por vector. Requisito: P9. */
     public Map<TipoInterrupcion, Integer> excepciones() { return Collections.unmodifiableMap(excepciones); }
 
-    /** [P9][P10] Cuántos procesos terminaron por una excepción (E01–E03). */
+    /** Cantidad de procesos terminados por una excepción. Requisito: P9, P10. */
     public int abortados() { return excepciones.values().stream().mapToInt(Integer::intValue).sum(); }
 
     /**
-     * [P14][P18] Ingresa procesos con la simulación en curso, entre dos ticks. Entran a la cola
-     * de llegadas en orden de llegada (tras los que llegan al mismo instante) y los admite el
-     * momento d como a cualquier otro. Bajo demanda reciben su cuota con
-     * {@link GestorMemoria#agregarCuota}. La foto del instante actual se actualiza para que ya
-     * aparezcan (en Nuevo), sin cambiar sus sucesos.
-     *
-     * <p>No sale de la semilla: para volver a ver un tick anterior hay que repetir el ingreso en el
-     * mismo instante (lo hace {@code SesionSimulacion}).
+     * Ingresa procesos con la simulación en curso. Se insertan en la cola de llegadas detrás de los de su
+     * mismo instante y se admiten en el momento d; bajo demanda reciben su cuota. La foto actual se actualiza
+     * para mostrarlos en Nuevo. No depende de la semilla.
+     * Requisito: P14, P18.
      */
     public void ingresar(List<Pcb> nuevos) {
         if (nuevos == null || nuevos.isEmpty()) throw new ParametroInvalidoException("No hay procesos para ingresar");
@@ -209,7 +190,7 @@ public class Kernel {
         boolean conCuotas = gm != null && gm.bajoDemanda();
         Set<Integer> pids = new HashSet<>();
         for (Pcb p : procesos) pids.add(p.pid);
-        for (Pcb p : nuevos) {                                   // todo el lote se valida antes de cambiar nada
+        for (Pcb p : nuevos) {                                   // se valida todo el lote antes de modificar el estado
             if (p == null) throw new ParametroInvalidoException("Falta un proceso para ingresar");
             if (!pids.add(p.pid)) throw new ParametroInvalidoException("Ya existe un proceso con PID " + p.pid);
             if (p.estado() != Estado.NUEVO) throw new ParametroInvalidoException(p + " ya fue admitido (" + p.estado() + ")");
@@ -218,7 +199,7 @@ public class Kernel {
         }
         for (Pcb p : nuevos) {
             if (conCuotas) gm.agregarCuota(p.pid, p.espacio());
-            planificarFallo(p);                                  // [P10] el 0,5 % cuenta también a los ingresados
+            planificarFallo(p);                                  // el módulo de errores también aplica a los ingresados
             procesos.add(p);
             int i = porLlegar.size();
             while (i > 0 && porLlegar.get(i - 1).llegada > p.llegada) i--;
@@ -238,36 +219,36 @@ public class Kernel {
         ultima = actualizada;
     }
 
-    /** Un tick: eventos del instante t, una decisión de planificación y una instrucción. */
+    /** Ejecuta un tick: eventos del instante t, una decisión de planificación y una instrucción. */
     public void paso() {
         ejecuto = null;
         expropiadosTick.clear();
         finQuantumTick.clear();
         modo = Modo.KERNEL;                                // la interrupción del reloj entra al kernel
         momentoD();
-        atenderInterrupciones();                           // [E6] fin de E/S por IRQ (momento c)
+        atenderInterrupciones();                           // momento c: fin de E/S por IRQ
         planificar();
         if (colas.enCpu() != null) modo = Modo.USUARIO;    // paso 4 del despachador: vuelve a modo usuario
         ejecutar();
-        gestorES.avanzar();                                // [E5] cada dispositivo trabaja un tick
+        gestorES.avanzar();                                // cada dispositivo trabaja un tick
         if (gestorMemoriaOpcional() != null) {
             ultimaMuestra = gestorMemoriaOpcional().muestra(t);
-            historialMemoria.add(ultimaMuestra);           // [I6] memoria controlada en cada tick
+            historialMemoria.add(ultimaMuestra);           // registro de memoria por tick
         }
         t++;
         emitirPedidoDebido();
-        if (!conFotos) {                                   // [P17][M8] modo rápido: sin foto ni avisos
+        if (!conFotos) {                                   // modo rápido: sin foto ni avisos
             inicioTick = bitacora.size();
             return;
         }
-        Instantanea foto = capturar();                     // [P16] foto al cerrar el tick
+        Instantanea foto = capturar();                     // foto al cerrar el tick
         guardar(foto);
         avisar(foto);
     }
 
     /**
-     * [P16] Entrega la foto a cada observador. El tick ya quedó cerrado, así que el fallo de una
-     * vista no lo deshace ni deja sin foto a las demás: se registra en {@link #fallosObservadores()}.
+     * Entrega la foto a cada observador. El fallo de una vista no deshace el tick ni afecta a las demás; se
+     * registra en {@link #fallosObservadores()}.
      */
     private void avisar(Instantanea foto) {
         for (ObservadorTick o : List.copyOf(observadores)) {
@@ -282,9 +263,8 @@ public class Kernel {
     }
 
     /**
-     * [P2][E6] El PIC entrega las IRQ pendientes por prioridad; para cada una se ejecuta su rutina
-     * y se envía el EOI. La rutina solo pasa el proceso a Listo si su servicio realmente terminó:
-     * una IRQ espuria (adelantada) se reconoce y se descarta. Una IRQ enmascarada queda pendiente.
+     * El PIC entrega las IRQ pendientes por prioridad; para cada una se ejecuta su rutina y se envía el EOI.
+     * Una IRQ cuyo servicio no terminó se descarta y una enmascarada queda pendiente.
      */
     private void atenderInterrupciones() {
         Optional<TipoInterrupcion> irq;
@@ -296,19 +276,15 @@ public class Kernel {
     }
 
     /**
-     * Corre hasta que todos terminen. Falla si la CPU queda ociosa para siempre: nadie listo y
-     * ninguna llegada futura (un proceso que ya llegó y no cabe tampoco cuenta, porque la memoria
-     * la retienen procesos bloqueados o suspendidos que aquí nadie despierta).
+     * Corre hasta que todos los procesos terminen. Falla si la CPU queda ociosa sin listos ni llegadas
+     * futuras.
      */
     public void ejecutarTodo() { ejecutarHasta(Integer.MAX_VALUE); }
 
-    /**
-     * [P17][M8] Como {@link #ejecutarTodo()}, pero se detiene al llegar al instante {@code limite}
-     * (tope de seguridad del comparador). Devuelve true si terminaron todos.
-     */
+    /** Como {@link #ejecutarTodo()}, con un tope de ticks. Devuelve true si terminaron todos los procesos. */
     public boolean ejecutarHasta(int limite) {
         while (!terminado() && t < limite) {
-            momentoD();                                    // intenta admitir antes de decidir
+            momentoD();                                    // admite antes de evaluar si la CPU está ociosa
             boolean ociosa = colas.enCpu() == null && listosResidentes().isEmpty();
             boolean llegadaFutura = !porLlegar.isEmpty() && porLlegar.get(0).llegada > t;
             if (ociosa && !llegadaFutura && !gestorES.ocupado())
@@ -318,12 +294,11 @@ public class Kernel {
         return terminado();
     }
 
-    // ---------------------------------------------------------------- los 5 momentos
+    // Los 5 momentos
 
     /**
-     * [E2][E3] Llamada al sistema 0x80 (interrupción de software, síncrona): el proceso en
-     * ejecución entrega el bloque de petición, pasa a Bloqueado al final de la cola del
-     * dispositivo y la CPU queda libre (momento a).
+     * Momento a: llamada al sistema 0x80 (software, síncrona). El proceso en ejecución entrega el bloque de
+     * petición, pasa a Bloqueado al final de la cola del dispositivo y la CPU queda libre. Requisito: E2, E3.
      */
     public void llamadaSistema(SolicitudES s) {
         if (s == null) throw new ParametroInvalidoException("La llamada al sistema 0x80 necesita un bloque de petición");
@@ -339,8 +314,8 @@ public class Kernel {
     }
 
     /**
-     * (a) Atajo de las pruebas de planificación: bloquea al proceso en el dispositivo sin bloque de
-     * petición, así que el gestor no lo atiende solo; lo termina la prueba con {@link #finES}.
+     * Momento a sin bloque de petición: el gestor no atiende el pedido y lo cierra quien lo creó con
+     * {@link #finES}.
      */
     public void pedirES(Dispositivo d) {
         Pcb p = colas.enCpu();
@@ -352,32 +327,33 @@ public class Kernel {
     }
 
     /**
-     * [E9] El usuario pulsa una tecla para el proceso que espera el teclado (el primero de su cola).
-     * La tecla completa la lectura: el teclado levanta su IRQ1 y el proceso vuelve a Listo en el
-     * próximo tick. Con C, además, queda una señal CANCELAR que se entrega cuando el proceso vuelve
-     * a la CPU: ahí termina con E04 sin ejecutar otra instrucción (los 5 estados se respetan: un
-     * proceso solo termina desde Ejecutando). Devuelve false, sin efecto, si nadie está leyendo
-     * del teclado o si la tecla llega tarde (el plazo ya venció y la lectura terminó sola).
+     * Pulsación de tecla para el proceso que espera el teclado: completa la lectura y el proceso vuelve a
+     * Listo en el siguiente tick. Con C queda además la señal CANCELAR, que termina el proceso con E04 cuando
+     * vuelve a la CPU. Devuelve false si nadie lee del teclado o si el plazo ya venció.
+     * Requisito: E9.
      */
     public boolean teclado(char tecla) {
         AccionTeclado accion = AccionTeclado.de(tecla);
         List<Pcb> cola = colas.cola(Dispositivo.TECLADO);
         if (cola.isEmpty()) return false;
         SolicitudES lectura = gestorES.solicitud(cola.get(0));
-        if (lectura == null || lectura.operacion() != SolicitudES.Operacion.LEER) return false;   // no es una lectura activa
-        if (gestorES.servicioTerminado(Dispositivo.TECLADO)) return false;                        // tecla tardía: continúa
+        if (lectura == null || lectura.operacion() != SolicitudES.Operacion.LEER) return false;   // no hay una lectura activa
+        if (gestorES.servicioTerminado(Dispositivo.TECLADO)) return false;                        // tecla tardía: la lectura ya terminó
         if (accion == AccionTeclado.CANCELAR) cola.get(0).cancelar();
         gestorES.forzarFin(Dispositivo.TECLADO);
         return true;
     }
 
-    /** [M2] El proceso en ejecución pide memoria dinámica; false si malloc devuelve NULL. */
+    /** El proceso en ejecución pide memoria dinámica; devuelve false si malloc falla. Requisito: M2. */
     public boolean malloc(long bytes) { return gestorMemoria().crecerHeap(exigirEnCpu("malloc").pid, bytes); }
 
-    /** [M2] El proceso en ejecución hace una llamada que apila {@code bytes} (la pila crece hacia abajo). */
+    /** El proceso en ejecución apila {@code bytes}; la pila crece hacia abajo. Requisito: M2. */
     public void apilar(long bytes) { gestorMemoria().crecerPila(exigirEnCpu("apilar").pid, bytes); }
 
-    /** [M1][M4] El proceso en ejecución accede a memoria; bajo demanda, los fallos de página se atienden. */
+    /**
+     * Acceso a memoria del proceso en ejecución; bajo demanda se atienden los fallos de página. Requisito:
+     * M1, M4.
+     */
     public Mmu.Traduccion acceder(long direccion, int bytes, boolean escritura) {
         return gestorMemoria().acceder(exigirEnCpu("acceder a memoria").pid, direccion, bytes, escritura);
     }
@@ -394,17 +370,19 @@ public class Kernel {
         return p;
     }
 
-    /** (b) Ejecutando → Listo, por fin de quantum o porque otro lo expropia. */
+    /** Momento b: Ejecutando → Listo por fin de quantum o expropiación. */
     private void momentoB(Pcb saliente, String motivo) {
         registrar(t, Momento.B, saliente, motivo + "; vuelve al final de listos");
     }
 
-    /** (c) Fin de E/S: el primero del dispositivo pasa a Listo (nunca directo a la CPU). */
+    /**
+     * Momento c: fin de E/S; el primero de la cola del dispositivo pasa a Listo, nunca directamente a la CPU.
+     */
     public void finES(Dispositivo d) {
         Pcb p = colas.terminarES(d);
         modo = Modo.KERNEL;                                // IRQ del dispositivo
         p.completarPedidoES();
-        String dma = transferir(p, gestorES.solicitud(p));      // [E7] antes de cerrar el pedido (completar lo borra)
+        String dma = transferir(p, gestorES.solicitud(p));      // la transferencia se hace antes de cerrar el pedido
         gestorES.completar(p);
         registrar(t, Momento.C, p, "IRQ " + ControladorInterrupciones.irq(d.interrupcion) + ": terminó su E/S en " + d + dma + " y pasa a Listo"
                 + (p.cancelacionPendiente() ? " con la señal CANCELAR pendiente" : ""));
@@ -412,18 +390,13 @@ public class Kernel {
     }
 
     /**
-     * [E7] Carga/descarga de la región de memoria del pedido, por DMA, al cerrarse la E/S: una lectura
-     * escribe los datos del dispositivo en el búfer del proceso (sus páginas quedan con R y M) y una
-     * escritura copia el búfer al dispositivo (quedan con R). El acceso pasa por la MMU: bajo demanda,
-     * si una página del búfer no tiene marco hay un fallo de página (0x0E) y se carga antes de copiar.
-     *
-     * <p>Se transfiere solo la intersección de la solicitud con el segmento de datos, de a una página
-     * por vez (cada tramo cabe en cualquier cuota ≥ 1 marco; con reemplazo local, un tramo puede
-     * expulsar al anterior). La DMA nunca deja la E/S a medias: si aun así fallara, el pedido se cierra
-     * igual (el EOI se envía) y el motivo queda en la bitácora. Sin gestor de memoria, sin solicitud o
-     * con el proceso no residente no hay región que cargar.
-     *
-     * @return el detalle para la bitácora (vacío si no hubo transferencia)
+     * Transferencia por DMA al cerrar la E/S: una lectura escribe en el búfer del proceso (bits R y M) y una
+     * escritura lo lee (bit R). El acceso pasa por la MMU, por lo que bajo demanda puede producir fallos de
+     * página.
+     * Se transfiere la intersección de la solicitud con el segmento de datos, página por página. Si la
+     * transferencia falla, el pedido se cierra igual y el motivo se registra en la bitácora.
+     * Requisito: E7.
+     * @return detalle para la bitácora, vacío si no hubo transferencia
      */
     private String transferir(Pcb p, SolicitudES s) {
         GestorMemoria gm = gestorMemoriaOpcional();
@@ -440,7 +413,7 @@ public class Kernel {
             for (long d = desde; d <= hasta; ) {
                 long finPagina = (d / bloque + 1) * bloque - 1;                  // un tramo por página
                 long f = Math.min(hasta, finPagina);
-                gm.acceder(p.pid, d, (int) (f - d + 1), lectura);              // lectura: escribe en memoria (M); escritura: solo R
+                gm.acceder(p.pid, d, (int) (f - d + 1), lectura);              // lectura: escribe en memoria (M); escritura: solo lee (R)
                 d = f + 1;
             }
         } catch (SimuladorException ex) {
@@ -454,29 +427,32 @@ public class Kernel {
         return " (DMA: " + bytes + " B " + (lectura ? "del dispositivo al " + bufer : "del " + bufer + " al dispositivo") + fallo + ")";
     }
 
-    /** [E7] Transferencias DMA hechas al cerrar pedidos de E/S: lecturas (dispositivo → búfer) y escrituras. */
+    /** Transferencias DMA de lectura realizadas. Requisito: E7. */
     public int dmaLecturas() { return dmaLecturas; }
     public int dmaEscrituras() { return dmaEscrituras; }
 
-    /** (d) Llegadas del instante t. Si hay largo plazo y no cabe, espera en Nuevo sin adelantarse. */
+    /**
+     * Momento d: admite las llegadas del instante t. Si un proceso no cabe, espera en Nuevo y los siguientes
+     * no se adelantan.
+     */
     private void momentoD() {
         while (!porLlegar.isEmpty() && porLlegar.get(0).llegada <= t) {
             Pcb p = porLlegar.get(0);
             if (largoPlazo == null) colas.admitir(p);
             else if (!largoPlazo.admitir(p, colas)) {
-                contarEsperaPorMemoria(p);                 // [M8] no entró por memoria
+                contarEsperaPorMemoria(p);                 // no entró por falta de memoria
                 break;                                     // orden de llegada: evita la inanición
             }
             porLlegar.remove(0);
             registrar(t, Momento.D, p, "admitido, pasa a Listo");
             revisarExpropiacion = true;
         }
-        esperanAdmision = porLlegar.stream().filter(p -> p.llegada <= t).map(p -> p.pid).toList();   // [P16] intentaron y no entraron
+        esperanAdmision = porLlegar.stream().filter(p -> p.llegada <= t).map(p -> p.pid).toList();   // procesos que intentaron entrar y no lo lograron
     }
 
     /**
-     * [M8] Suma un tick de espera por memoria, como máximo uno por proceso e instante: {@link #ejecutarHasta}
-     * llama a {@code momentoD} antes de {@link #paso()}, que lo vuelve a llamar en el mismo t.
+     * Suma como máximo un tick de espera por memoria por proceso e instante, porque {@link #ejecutarHasta}
+     * invoca el momento d antes de {@link #paso()}. Requisito: M8.
      */
     private void contarEsperaPorMemoria(Pcb p) {
         if (p.pid == ultimoRechazoPid && t == ultimoRechazoT) return;
@@ -486,19 +462,18 @@ public class Kernel {
         ticksPorMemoria.merge(p.pid, 1, Integer::sum);
     }
 
-    /** (e) El proceso en ejecución terminó al final del tick: libera la CPU y su memoria. */
+    /** Momento e: el proceso terminó al final del tick; libera la CPU y su memoria. */
     private void momentoE(Pcb p) {
         p.marcarFin(t + 1);
         colas.terminarEnCpu();
-        modo = Modo.KERNEL;                                // el fin del proceso entra al kernel (exit)
+        modo = Modo.KERNEL;                                // la terminación entra al kernel
         if (largoPlazo != null && largoPlazo.residente(p)) largoPlazo.liberar(p);
         registrar(t + 1, Momento.E, p, "terminó y libera la CPU");
     }
 
     /**
-     * (e) [P9] La instrucción del proceso provocó una excepción (síncrona: no pasa por el PIC). La
-     * CPU entra al kernel por su vector y la rutina de servicio lo aborta al final del tick: termina
-     * con su código en la PCB y libera la CPU y la memoria, como un fin normal.
+     * Momento e por excepción: la instrucción provocó una excepción síncrona; el proceso termina con su
+     * código de error y libera la CPU y la memoria. Requisito: P9.
      */
     private void abortar(Pcb p) {
         CodigoError c = p.codigoFallo();
@@ -512,7 +487,10 @@ public class Kernel {
                 c.excepcion.vector, p.falloEn(), c.name(), c.descripcion.toLowerCase()));
     }
 
-    /** (e) [E9][P9] Al volver a la CPU recibe la señal CANCELAR: termina con E04 en el instante t. */
+    /**
+     * Momento e por señal: al volver a la CPU con CANCELAR pendiente, el proceso termina con E04. Requisito:
+     * E9.
+     */
     private void terminarCancelado(Pcb p) {
         p.marcarInicio(t);
         p.marcarFin(t);
@@ -523,18 +501,18 @@ public class Kernel {
         registrar(t, Momento.E, p, "recibe la señal del teclado: cancelado por el usuario (E04)");
     }
 
-    // ---------------------------------------------------------------- planificación
+    // Planificación
 
-    /** Decide si hay cambio de contexto en este instante y, si lo hay, llama al despachador. */
+    /** Decide si hay cambio de contexto en este instante y, de haberlo, invoca al despachador. */
     private void planificar() {
         Pcb actual = colas.enCpu();
         List<Pcb> candidatos = listosResidentes();
         boolean cambiar = actual == null;                  // momentos a y e: CPU libre
 
-        if (actual != null && usado >= quantumDespacho) {              // (b) timer
-            if (candidatos.isEmpty()) usado = 0;                        // solo: sigue con el mismo quantum
+        if (actual != null && usado >= quantumDespacho) {              // momento b: fin de quantum
+            if (candidatos.isEmpty()) usado = 0;                        // único proceso: continúa con un quantum nuevo
             else { cambiar = true; finQuantumTick.add(actual.pid); finesQuantum++; momentoB(actual, "agotó su quantum de " + quantumDespacho); }
-        } else if (actual != null && revisarExpropiacion && !candidatos.isEmpty()) {   // (c)(d)
+        } else if (actual != null && revisarExpropiacion && !candidatos.isEmpty()) {   // momentos c y d: evaluación de expropiación
             Pcb candidato = politica.elegir(candidatos);
             if (politica.expropia(candidato, actual)) {
                 cambiar = true;
@@ -548,7 +526,7 @@ public class Kernel {
         if (!cambiar) return;
         despachador.despachar(colas, politica, t);         // guarda el saliente y carga el entrante
         Pcb entrante = colas.enCpu();
-        while (entrante != null && entrante.cancelacionPendiente()) {   // [E9] entrega de la señal
+        while (entrante != null && entrante.cancelacionPendiente()) {   // entrega de la señal CANCELAR
             terminarCancelado(entrante);
             despachador.despachar(colas, politica, t);
             entrante = colas.enCpu();
@@ -563,17 +541,17 @@ public class Kernel {
         gantt.append(actual == null ? "-" : actual.pid).append(' ');
         ejecuto = actual;
         if (actual == null) return;
-        actual.ejecutarTick(instruccionesPorTick);         // [G5] lo que alcanza a ejecutar la CPU en este tick
+        actual.ejecutarTick(instruccionesPorTick);         // instrucciones que alcanza a ejecutar la CPU en el tick
         usado++;
         actual.fijarQuantumRestante(quantumDespacho == Integer.MAX_VALUE ? 0 : quantumDespacho - usado);
-        if (actual.excepcion()) abortar(actual);           // [P9] la instrucción provocó una excepción
+        if (actual.excepcion()) abortar(actual);           // la instrucción provocó una excepción
         else if (actual.restante() == 0) momentoE(actual);
-        else if (actual.pedidoDebido().isPresent()) pedidoAlTerminarTick = actual;   // [E2] su E/S se pide al cerrar el tick
+        else if (actual.pedidoDebido().isPresent()) pedidoAlTerminarTick = actual;   // el pedido de E/S se emite al cerrar el tick
     }
 
     /**
-     * [E2] El proceso llegó al instante de un pedido de E/S planificado: al cerrar el tick hace la
-     * llamada al sistema 0x80 (momento a), igual que si la pidiera el usuario entre dos ticks.
+     * Emite la llamada al sistema 0x80 del proceso que llegó a su pedido de E/S planificado (momento a).
+     * Requisito: E2.
      */
     private void emitirPedidoDebido() {
         Pcb p = pedidoAlTerminarTick;
@@ -581,12 +559,12 @@ public class Kernel {
         if (p == null || colas.enCpu() != p) return;
         PedidoES pedido = p.pedidoDebido().orElseThrow();
         p.marcarPedidoEmitido();
-        long datos = p.espacio() == null ? 0 : p.espacio().base(EspacioProceso.Segmento.DATOS);   // búfer en su segmento de datos
+        long datos = p.espacio() == null ? 0 : p.espacio().base(EspacioProceso.Segmento.DATOS);   // búfer en el segmento de datos
         int bufer = (int) Math.min(datos, Integer.MAX_VALUE - BYTES_POR_PEDIDO);
         llamadaSistema(new SolicitudES(p.pid, pedido.dispositivo(), pedido.operacion(), bufer, BYTES_POR_PEDIDO, pedido.duracion()));
     }
 
-    // ---------------------------------------------------------------- instantánea (P16)
+    // Instantánea
 
     /** Arma la foto del instante t con los eventos registrados desde la foto anterior. */
     private Instantanea capturar() {
@@ -647,7 +625,7 @@ public class Kernel {
                 foto, memoria, sucesos);
     }
 
-    /** [M4][P16] Tabla de páginas, segmentos y cuota de cada proceso residente, para la foto. */
+    /** Tabla de páginas, segmentos y cuota de cada proceso residente. */
     private Map<Integer, Instantanea.MemoriaProceso> memoriaDeProcesos(GestorMemoria gm) {
         Map<Integer, Instantanea.MemoriaProceso> r = new HashMap<>();
         for (Pcb p : procesos) {
@@ -675,7 +653,7 @@ public class Kernel {
         bitacora.add(new Evento(instante, m, p, detalle));
     }
 
-    // ---------------------------------------------------------------- lectura (para la interfaz)
+    // Consultas
 
     public boolean terminado() { return procesos.stream().allMatch(p -> p.estado() == Estado.TERMINADO); }
     public int t() { return t; }
@@ -685,42 +663,39 @@ public class Kernel {
     public List<Evento> eventos(Momento m) { return bitacora.stream().filter(e -> e.momento() == m).toList(); }
     public String gantt() { return gantt.toString().trim(); }
     public int desalojos() { return desalojos; }
-    /** [P17] Fines de quantum acumulados (cada uno devuelve el proceso a listos, momento b). */
+    /** Fines de quantum acumulados. */
     public int finesDeQuantum() { return finesQuantum; }
 
     /**
-     * [M8] Ticks en que cada proceso intentó entrar en el momento d y no lo hizo por falta de memoria
-     * (pid → ticks). No cuenta las esperas por el grado de multiprogramación ni las de quien espera
-     * detrás de otro por el orden de llegada.
+     * Ticks de espera por falta de memoria de cada proceso (pid → ticks); no incluye las esperas por grado ni
+     * por orden de llegada. Requisito: M8.
      */
     public Map<Integer, Integer> esperasPorMemoria() { return Collections.unmodifiableMap(ticksPorMemoria); }
     public Modo modo() { return modo; }
-    /** [I6] Serie temporal de la memoria: una muestra por tick (vacía si no hay gestor de memoria). */
+    /** Muestras de memoria, una por tick. Requisito: I6. */
     public List<GestorMemoria.Muestra> historialMemoria() { return List.copyOf(historialMemoria); }
-    /** [E4] Bloque de petición del proceso bloqueado, o null si no espera E/S. */
+    /** Bloque de petición del proceso bloqueado, o null. Requisito: E4. */
     public SolicitudES solicitud(Pcb p) { return gestorES.solicitud(p); }
     public ControladorInterrupciones pic() { return pic; }
     public GestorES gestorES() { return gestorES; }
     public Despachador despachador() { return despachador; }
 
-    /** [P16] Foto del último tick cerrado (la inicial si aún no se dio ningún paso). */
+    /** Foto del último tick cerrado. */
     public Instantanea instantanea() { return ultima; }
 
-    /** [P16] Foto del instante indicado, si todavía está en el historial. */
+    /** Foto del instante indicado, si sigue en el historial. */
     public Optional<Instantanea> instantanea(int instante) {
         if (historial.isEmpty()) return Optional.empty();
         int i = instante - historial.get(0).t();          // hay una foto por instante, sin saltos
         return i < 0 || i >= historial.size() ? Optional.empty() : Optional.of(historial.get(i));
     }
 
-    /** [P16] Fotos conservadas, de la más antigua a la más reciente. */
+    /** Fotos conservadas, de la más antigua a la más reciente. */
     public List<Instantanea> historial() { return List.copyOf(historial); }
 
     /**
-     * [P16] Cuántas fotos conservar. Un tick más antiguo se puede volver a ver re-simulando con la
-     * misma configuración y semilla, porque la simulación es determinista, siempre que también se
-     * repitan, en los mismos ticks, las acciones manuales ({@link #pedirES}, {@link #llamadaSistema},
-     * {@link #teclado}, {@link #malloc}, {@link #apilar}, {@link #acceder}): esas no salen de la semilla.
+     * Cantidad de fotos a conservar. Un tick anterior puede reconstruirse re-simulando con la misma
+     * configuración, siempre que se repitan en los mismos ticks las acciones manuales.
      */
     public void limitarHistorial(int capacidad) {
         if (capacidad < 1) throw new ParametroInvalidoException("El historial debe conservar al menos 1 foto");
@@ -729,16 +704,15 @@ public class Kernel {
     }
 
     /**
-     * [P17][M8] Modo rápido para el comparador y la prueba de estrés: desde ahora los ticks no toman
-     * foto ni avisan a los observadores, así una corrida de 1000 procesos tarda segundos. La última
-     * foto queda en el instante en que se apagaron. No tiene vuelta atrás: es para corridas sin vista.
+     * Modo rápido: los ticks dejan de tomar fotos y de notificar a los observadores. La última foto queda en
+     * el instante en que se activó; no es reversible.
      */
     public void apagarFotos() { conFotos = false; }
 
-    /** [M8] Gestor de memoria de la máquina (comparaciones de búsqueda, fallos, fragmentación), si tiene. */
+    /** Gestor de memoria de la máquina, si existe. */
     public Optional<GestorMemoria> memoria() { return Optional.ofNullable(gestorMemoriaOpcional()); }
 
-    /** [P16] Suscribe una vista: recibirá una foto al cerrar cada tick. */
+    /** Suscribe una vista que recibirá una foto al cerrar cada tick. */
     public void observar(ObservadorTick o) {
         if (o == null) throw new ParametroInvalidoException("Falta el observador");
         observadores.add(o);
@@ -747,11 +721,11 @@ public class Kernel {
     public void dejarDeObservar(ObservadorTick o) { observadores.remove(o); }
 
     /**
-     * [P16] Últimos fallos de las vistas al recibir fotos, del más antiguo al más reciente (como
-     * máximo {@link #MAX_FALLOS_OBSERVADORES}, para que una vista rota no llene la memoria).
+     * Últimos fallos de las vistas, del más antiguo al más reciente (máximo
+     * {@link #MAX_FALLOS_OBSERVADORES}).
      */
     public List<FalloObservador> fallosObservadores() { return List.copyOf(fallosObservadores); }
 
-    /** [P16] Cuántas veces fallaron las vistas en toda la simulación, incluidos los fallos ya descartados. */
+    /** Total de fallos de las vistas, incluidos los descartados. */
     public long totalFallosObservadores() { return totalFallosObservadores; }
 }

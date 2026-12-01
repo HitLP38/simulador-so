@@ -44,10 +44,9 @@ import pe.uni.so.sesion.RegistroProcesos;
 import pe.uni.so.sesion.RegistroProcesos.FilaMetricas;
 
 /**
- * [P1][P6][P16][P17] Vista «Procesos y Gantt»: arriba el diagrama de Gantt de la corrida hasta el
- * instante mirado (una fila por proceso, colores de los 5 estados); abajo, en pestañas, la
- * bitácora de sucesos con su momento a–e y las métricas por proceso con sus promedios.
- * Solo lee el {@link RegistroProcesos} y la foto; un clic en una fila elige el proceso.
+ * Vista de Procesos: Gantt de la corrida hasta el instante mirado y, en pestañas, la bitácora de sucesos con
+ * su momento y las métricas por proceso. Un clic en una fila elige el proceso.
+ * Requisito: P1, P6, P16, P17.
  */
 final class VistaProcesos extends SplitPane {
 
@@ -86,7 +85,7 @@ final class VistaProcesos extends SplitPane {
     private Instantanea foto;
     private DiagramaGantt gantt;
     private int seleccionado = Instantanea.NINGUNO;
-    private boolean actualizando;                                  // refresco de tablas: no es una elección del usuario
+    private boolean actualizando;                                  // refresco de tablas, no elección del usuario
     private final ChangeListener<Boolean> oyenteTema = (o, a, v) -> dibujar();
 
     VistaProcesos(IntConsumer alElegir) {
@@ -98,7 +97,7 @@ final class VistaProcesos extends SplitPane {
         App.temaClaro().addListener(new javafx.beans.value.WeakChangeListener<>(oyenteTema));
     }
 
-    // ---------------------------------------------------------------- armado
+    // Armado
 
     private VBox armarGantt() {
         ventana.setValue(Ventana.TODA);
@@ -110,7 +109,7 @@ final class VistaProcesos extends SplitPane {
         Region hueco = new Region();
         HBox.setHgrow(hueco, Priority.ALWAYS);
         resumenGantt.getStyleClass().add("subtitulo");
-        for (Region r : List.of(titulo, ventana, filtro)) r.setMinWidth(Region.USE_PREF_SIZE);   // la leyenda de colores ya está en el pie
+        for (Region r : List.of(titulo, ventana, filtro)) r.setMinWidth(Region.USE_PREF_SIZE);   // la leyenda de colores está en el pie
         HBox barra = new HBox(8, titulo, ventana, filtro, resumenGantt, hueco);
         barra.setAlignment(Pos.CENTER_LEFT);
         barra.setPadding(new Insets(4, 8, 4, 8));
@@ -194,9 +193,9 @@ final class VistaProcesos extends SplitPane {
         return c;
     }
 
-    // ---------------------------------------------------------------- datos
+    // Datos
 
-    /** Muestra la foto mirada (llamar solo cuando la vista está a la vista). */
+    /** Muestra la foto mirada; se llama solo con la vista visible. */
     void mostrar(RegistroProcesos registro, Instantanea foto) {
         this.registro = registro;
         this.foto = foto;
@@ -246,7 +245,7 @@ final class VistaProcesos extends SplitPane {
         conteo.setText(sb.toString().strip() + (lista.size() == MAX_BITACORA ? "   (últimos " + MAX_BITACORA + ")" : ""));
     }
 
-    // ---------------------------------------------------------------- dibujo
+    // Dibujo
 
     private void dibujar() {
         if (gantt == null) return;
@@ -299,7 +298,7 @@ final class VistaProcesos extends SplitPane {
         g.strokeLine(xt, CABECERA - 6, xt, alto);
     }
 
-    /** Separación entre marcas del eje: la menor de 1, 2, 5, 10, 20, 50… que deja al menos 40 px. */
+    /** Separación entre marcas del eje: el menor de 1, 2, 5, 10, 20, 50… que deja al menos 40 px. */
     static int pasoEje(int ticks, double pixeles) {
         int[] base = {1, 2, 5};
         for (int potencia = 1; ; potencia *= 10)

@@ -11,29 +11,23 @@ import pe.uni.so.excepciones.MemoriaInsuficienteException;
 import pe.uni.so.excepciones.ParametroInvalidoException;
 
 /**
- * [I6][M5][M6][M3] Gestor de memoria: segmentación paginada (supuesto 2 de las ambigüedades).
- * Al admitir un proceso, cada segmento pide ⌈tamaño/B⌉ marcos; la estrategia (primer, mejor o
- * peor ajuste) elige el hueco del mapa de bits. Si ningún hueco alcanza, el segmento se reparte
- * en varios huecos elegidos por la misma estrategia. Con los marcos se arma la tabla de páginas
- * y se registra en la MMU, que desde ese momento traduce sus direcciones lógicas a físicas.
- *
- * <p>[M2] Asignación dinámica: al admitir se cargan texto y datos completos, el heap vacío y una
- * página de pila. Durante la ejecución, {@code malloc} hace crecer el heap hacia arriba y las
- * llamadas hacen crecer la pila hacia abajo; cada crecimiento pide marcos nuevos.
- *
- * <p>[M1][M7] Paginación bajo demanda (si se configura un algoritmo de reemplazo): cada proceso
- * recibe su cuota proporcional de marcos y todas sus páginas quedan en el espacio virtual con
- * bit i; la primera referencia a cada una produce un fallo de página que la carga en un marco de
- * su cuota y, si la cuota está llena, reemplaza una página del mismo proceso (reemplazo local).
+ * Gestor de memoria con segmentación paginada. Al admitir un proceso, cada segmento recibe ⌈tamaño / B⌉
+ * marcos en el hueco que elige la estrategia; si ningún hueco alcanza, el segmento se reparte en varios. Con
+ * esos marcos se arma la tabla de páginas y se registra en la MMU.
+ * Asignación dinámica: al admitir se cargan texto y datos completos, el heap vacío y una página de pila;
+ * luego malloc hace crecer el heap y las llamadas, la pila.
+ * Bajo demanda, cada proceso recibe una cuota proporcional de marcos y sus páginas empiezan inválidas; cada
+ * fallo de página carga la página en su cuota y, si está llena, reemplaza una página del mismo proceso.
+ * Requisito: I6, M1, M2, M3, M5, M6, M7.
  */
 public class GestorMemoria {
 
     /** Marcos contiguos entregados a un segmento. */
     public record Tramo(int marcoInicial, int marcos) {}
 
-    /** [I6] Estado de la memoria en un tick: lo que se registra constantemente durante la simulación. */
+    /** Estado de la memoria en un tick. Requisito: I6. */
     public record Muestra(int t, int libres, int ocupados, int huecos, int mayorHueco, long desperdicioInterno, int residentes) {
-        /** Fragmentación externa: marcos libres que no forman parte del hueco más grande. */
+        /** Fragmentación externa: marcos libres fuera del hueco más grande. */
         public int fragmentacionExterna() { return libres - mayorHueco; }
     }
 
@@ -43,18 +37,18 @@ public class GestorMemoria {
         final List<Tramo> tramos = new ArrayList<>();
         int paginasHeap, paginasPila;
         long heapUsado, pilaUsada;
-        PoliticaFisica politica;                          // [M7] solo bajo demanda
-        int[] propios;                                    // [M7] marco real de cada marco local de la cuota
+        PoliticaFisica politica;                          // solo bajo demanda
+        int[] propios;                                    // marco real de cada marco local de la cuota
 
         Residente(EspacioProceso espacio, TablaPaginas tabla) { this.espacio = espacio; this.tabla = tabla; }
     }
 
-    /** [M3][P16] Marcos contiguos que ocupa un proceso (para la rejilla de la vista Memoria). */
+    /** Marcos contiguos que ocupa un proceso. */
     public record BloqueMarcos(int marcoInicial, int marcos, int pid) {}
 
     /**
-     * [M4][P16] Páginas consecutivas con los mismos bits y marcos consecutivos (una tabla de páginas
-     * comprimida para la foto). {@code marcoInicial} es −1 si las páginas no están en memoria (bit i).
+     * Tramo de páginas consecutivas con los mismos bits y marcos consecutivos; {@code marcoInicial} es −1 si
+     * no están en memoria.
      */
     public record TramoPaginas(long paginaInicial, int paginas, int marcoInicial, boolean valida, boolean referenciada,
                                boolean modificada) {
@@ -64,10 +58,10 @@ public class GestorMemoria {
         public int marcoDe(long pagina) { return valida ? marcoInicial + (int) (pagina - paginaInicial) : -1; }
     }
 
-    /** [M3] Base y límite de un segmento del espacio lógico. */
+    /** Base y límite de un segmento del espacio lógico. */
     public record LimitesSegmento(EspacioProceso.Segmento segmento, long base, long limite) {}
 
-    /** [M2][P5] Crecimiento del heap y la pila que se conserva mientras el proceso está suspendido. */
+    /** Crecimiento del heap y la pila que se conserva mientras el proceso está suspendido. */
     private record Crecimiento(EspacioProceso espacio, int paginasHeap, int paginasPila, long heapUsado, long pilaUsada) {}
 
     private final MapaBits mapa;
@@ -77,16 +71,16 @@ public class GestorMemoria {
     private final Map<Integer, Crecimiento> suspendidos = new LinkedHashMap<>();
     private final Reemplazo reemplazo;                    // null: carga total al admitir
     private final Map<Integer, Integer> cuotas = new HashMap<>();
-    private final Map<Integer, Integer> paginasDe = new HashMap<>();   // [P18] páginas de cada proceso con cuota (para S)
+    private final Map<Integer, Integer> paginasDe = new HashMap<>();   // páginas de cada proceso con cuota
     private long comparaciones;
     private int fallosPagina;
 
-    /** [M1][M7] Con {@code reemplazo} distinto de null, la memoria trabaja bajo demanda con reemplazo local. */
+    /** Con {@code reemplazo} distinto de null, la memoria trabaja bajo demanda con reemplazo local. */
     public GestorMemoria(MapaBits mapa, long bloque, EstrategiaAsignacion estrategia, Reemplazo reemplazo) {
         if (mapa == null || estrategia == null) throw new EventoInvalidoException("El gestor necesita mapa de bits y estrategia");
         this.mapa = mapa;
         this.estrategia = estrategia;
-        this.mmu = new Mmu(bloque);                       // valida que B sea 2^n entre 32 KiB y 2 MiB
+        this.mmu = new Mmu(bloque);                       // valida que B sea potencia de 2 entre 32 KiB y 2 MiB
         this.reemplazo = reemplazo;
     }
 
@@ -100,12 +94,12 @@ public class GestorMemoria {
         this(new MapaBits(marcos), bloque, estrategia, reemplazo);
     }
 
-    /** ¿Trabaja bajo demanda (carga parcial) en vez de cargar todo al admitir? */
+    /** Indica si la memoria trabaja bajo demanda. */
     public boolean bajoDemanda() { return reemplazo != null; }
 
     /**
-     * [M7] Reparte los marcos de la RAM entre los procesos de la simulación: fᵢ = ⌊(sᵢ / S)·m⌋,
-     * sin pasar de las páginas que el proceso puede llegar a usar.
+     * Reparte los marcos entre los procesos: fᵢ = ⌊(sᵢ / S)·m⌋, sin superar las páginas que cada proceso
+     * puede usar. Requisito: M7.
      */
     public void repartirCuotas(Map<Integer, EspacioProceso> procesos) {
         if (!bajoDemanda()) throw new EventoInvalidoException("Las cuotas solo se usan con paginación bajo demanda");
@@ -127,10 +121,9 @@ public class GestorMemoria {
     }
 
     /**
-     * [M7][P18] Cuota de un proceso que entra con la simulación en curso. Sigue la misma regla
-     * fᵢ = ⌊(sᵢ / S)·m⌋ (mínimo 1), con S = páginas de los procesos que ya tienen cuota más las
-     * suyas. Las cuotas ya repartidas no cambian: los residentes conservan sus marcos y, si no
-     * hay marcos libres para la nueva cuota, el proceso espera en Nuevo como cualquier otro.
+     * Cuota de un proceso que ingresa con la simulación en curso, con la misma regla proporcional (mínimo 1).
+     * Las cuotas existentes no cambian; si no hay marcos libres, el proceso espera en Nuevo.
+     * Requisito: M7, P18.
      */
     public void agregarCuota(int pid, EspacioProceso e) {
         if (!bajoDemanda()) throw new EventoInvalidoException("Las cuotas solo se usan con paginación bajo demanda");
@@ -143,20 +136,17 @@ public class GestorMemoria {
         paginasDe.put(pid, e.paginasTotales());
     }
 
-    /** [M7] Marcos asignados al proceso por la política proporcional. */
+    /** Marcos asignados al proceso por la asignación proporcional. */
     public int cuota(int pid) {
         Integer f = cuotas.get(pid);
         if (f == null) throw new EventoInvalidoException("P" + pid + " no tiene cuota de marcos: falta repartirCuotas");
         return f;
     }
 
-    /** [P16] ¿El proceso recibió cuota en el reparto proporcional? */
+    /** Indica si el proceso recibió cuota. */
     public boolean tieneCuota(int pid) { return cuotas.containsKey(pid); }
 
-    /**
-     * [P16] Marcos de RAM que ocupa ahora el proceso: bajo demanda, las páginas cargadas en su
-     * cuota; con carga total, todos sus tramos. 0 si no es residente.
-     */
+    /** Marcos que ocupa el proceso: bajo demanda, sus páginas cargadas; con carga total, todos sus tramos. */
     public int marcosOcupados(int pid) {
         Residente r = residentes.get(pid);
         if (r == null) return 0;
@@ -166,48 +156,48 @@ public class GestorMemoria {
         return n;
     }
 
-    /** ¿Hay marcos libres suficientes ahora? (el reparto en varios huecos permite usar todos). */
+    /** Indica si hay marcos libres suficientes para la carga inicial. */
     public boolean cabe(EspacioProceso e) { return paginasIniciales(e) <= mapa.libres(); }
 
     /**
-     * [P5] Igual que {@link #cabe(EspacioProceso)}, pero un proceso suspendido necesita también lo que
-     * había crecido. [M7] Bajo demanda, lo que necesita es su cuota.
+     * Como {@link #cabe(EspacioProceso)}, pero considera el crecimiento de un proceso suspendido y, bajo
+     * demanda, su cuota.
      */
     public boolean cabe(int pid, EspacioProceso e) { return marcosNecesarios(pid, e) <= mapa.libres(); }
 
-    /** Marcos que el proceso ocupa al (re)admitirse: su cuota bajo demanda o sus páginas cargadas con carga total. */
+    /** Marcos que el proceso ocupa al admitirse o reanudarse. */
     public int marcosNecesarios(int pid, EspacioProceso e) { return bajoDemanda() ? cuota(pid) : paginasAlCargar(pid, e); }
 
-    /** [M2] Páginas que se cargan al admitir: texto y datos completos, heap vacío y 1 página de pila. */
+    /**
+     * Páginas que se cargan al admitir: texto y datos completos, heap vacío y una página de pila. Requisito:
+     * M2.
+     */
     public static int paginasIniciales(EspacioProceso e) {
         return e.paginas(EspacioProceso.Segmento.TEXTO) + e.paginas(EspacioProceso.Segmento.DATOS) + 1;
     }
 
-    /**
-     * ¿Cabría con la memoria vacía? Si no, el proceso nunca podrá admitirse. Se compara lo que se
-     * carga al admitir: si después no hay marcos para crecer, malloc devuelve NULL (M2).
-     */
+    /** Indica si el proceso cabría con la memoria vacía; si no, nunca podrá admitirse. */
     public boolean podriaCaber(EspacioProceso e) { return paginasIniciales(e) <= mapa.total(); }
 
-    /** Igual que {@link #podriaCaber(EspacioProceso)}, considerando la cuota bajo demanda. */
+    /** Como {@link #podriaCaber(EspacioProceso)}, considerando la cuota bajo demanda. */
     public boolean podriaCaber(int pid, EspacioProceso e) { return marcosNecesarios(pid, e) <= mapa.total(); }
 
-    /** Páginas que se cargan al (re)admitir: las iniciales o, si estaba suspendido, las que tenía. */
+    /** Páginas a cargar al admitir o reanudar. */
     private int paginasAlCargar(int pid, EspacioProceso e) {
         Crecimiento c = guardado(pid, e);
         if (c == null) return paginasIniciales(e);
         return e.paginas(EspacioProceso.Segmento.TEXTO) + e.paginas(EspacioProceso.Segmento.DATOS) + c.paginasHeap() + c.paginasPila();
     }
 
-    /** El crecimiento guardado al suspender, solo si corresponde al mismo espacio de proceso. */
+    /** Crecimiento guardado al suspender, si corresponde al mismo espacio. */
     private Crecimiento guardado(int pid, EspacioProceso e) {
         Crecimiento c = suspendidos.get(pid);
         return c != null && c.espacio() == e ? c : null;
     }
 
     /**
-     * [M6] Entrega k marcos. Si un hueco alcanza, la estrategia elige cuál; si ninguno alcanza, la
-     * misma estrategia elige un hueco tras otro hasta completar. Cuenta los huecos revisados (M8).
+     * Entrega k marcos: si un hueco alcanza, la estrategia lo elige; si no, elige huecos sucesivos hasta
+     * completar. Cuenta los huecos revisados.
      */
     public List<Tramo> asignarMarcos(int k) {
         if (k < 0) throw new EventoInvalidoException("No se pueden pedir " + k + " marcos");
@@ -219,7 +209,7 @@ public class GestorMemoria {
             List<Integer> tamanos = huecos.stream().map(MapaBits.Hueco::tamano).toList();
             EstrategiaAsignacion.Eleccion eleccion = estrategia.elegir(tamanos, falta);
             comparaciones += eleccion.comparaciones();
-            if (eleccion.indice() < 0) {                     // ninguno alcanza: se toma un hueco parcial
+            if (eleccion.indice() < 0) {                     // ningún hueco alcanza: se usa uno parcial
                 eleccion = estrategia.elegir(tamanos, 1);
                 comparaciones += eleccion.comparaciones();
             }
@@ -232,7 +222,7 @@ public class GestorMemoria {
         return tramos;
     }
 
-    /** [I6][M3] Admisión: marcos para cada segmento, tabla de páginas y registro en la MMU. */
+    /** Admisión: asigna marcos a cada segmento, arma la tabla de páginas y la registra en la MMU. */
     public TablaPaginas asignar(int pid, EspacioProceso e) {
         if (e == null) throw new EventoInvalidoException("P" + pid + " no tiene espacio de proceso");
         if (residentes.containsKey(pid)) throw new EventoInvalidoException("P" + pid + " ya tiene memoria asignada");
@@ -240,9 +230,9 @@ public class GestorMemoria {
             throw new EventoInvalidoException("P" + pid + ": su página (" + e.bloque() + " B) no coincide con el marco (" + mmu.bloque() + " B)");
         if (!cabe(pid, e)) throw new MemoriaInsuficienteException(marcosNecesarios(pid, e), mapa.libres());
 
-        Crecimiento c = guardado(pid, e);                             // [P5] al reanudar recupera lo que había crecido
+        Crecimiento c = guardado(pid, e);                             // al reanudar recupera el crecimiento previo
         Residente r = new Residente(e, new TablaPaginas());
-        if (bajoDemanda()) {                                          // [M7] se reserva la cuota; las páginas llegan con los fallos
+        if (bajoDemanda()) {                                          // bajo demanda se reserva la cuota; las páginas se cargan con los fallos
             int cuota = cuota(pid);
             r.politica = new PoliticaFisica(reemplazo, cuota);
             r.propios = new int[cuota];
@@ -255,7 +245,7 @@ public class GestorMemoria {
         ubicar(r, e.base(EspacioProceso.Segmento.TEXTO) / e.bloque(), e.paginas(EspacioProceso.Segmento.TEXTO));
         ubicar(r, e.base(EspacioProceso.Segmento.DATOS) / e.bloque(), e.paginas(EspacioProceso.Segmento.DATOS));
         if (c == null) {
-            ubicar(r, paginaTopePila(e) - 1, 1);                      // la pila empieza con su página más alta
+            ubicar(r, paginaTopePila(e) - 1, 1);                      // la pila empieza en su página más alta
             r.paginasPila = 1;
         } else {
             if (c.paginasHeap() > 0) ubicar(r, e.base(EspacioProceso.Segmento.HEAP) / e.bloque(), c.paginasHeap());
@@ -272,13 +262,13 @@ public class GestorMemoria {
     }
 
     /**
-     * [M2] {@code malloc}: el heap crece hacia arriba. Si se pasa de su tamaño máximo o no hay
-     * marcos libres, devuelve false (malloc devuelve NULL) y no cambia nada.
+     * malloc: el heap crece hacia arriba. Si supera su tamaño máximo o no hay marcos, devuelve false y no
+     * cambia nada.
      */
     public boolean crecerHeap(int pid, long bytes) {
         if (bytes <= 0) throw new ParametroInvalidoException("malloc necesita más de 0 bytes (" + bytes + ")");
         Residente r = exigir(pid);
-        if (bytes > r.espacio.tamano(EspacioProceso.Segmento.HEAP) - r.heapUsado) return false;   // sin sumar: no desborda
+        if (bytes > r.espacio.tamano(EspacioProceso.Segmento.HEAP) - r.heapUsado) return false;   // comparación sin suma para evitar desbordamiento
         long nuevo = r.heapUsado + bytes;
         int necesarias = Math.toIntExact(MapaBits.bloques(nuevo, r.espacio.bloque())) - r.paginasHeap;
         if (!bajoDemanda() && necesarias > mapa.libres()) return false;
@@ -291,14 +281,14 @@ public class GestorMemoria {
     }
 
     /**
-     * [M2] Una llamada apila {@code bytes}: la pila crece hacia abajo, hacia el hueco. Pasar su
-     * tamaño máximo es un desbordamiento de pila (acceso ilegal, E01); sin marcos libres no puede crecer.
+     * Apila {@code bytes}: la pila crece hacia abajo. Superar su tamaño es un desbordamiento (E01); sin
+     * marcos libres no puede crecer.
      */
     public void crecerPila(int pid, long bytes) {
         if (bytes <= 0) throw new ParametroInvalidoException("Una llamada apila más de 0 bytes (" + bytes + ")");
         Residente r = exigir(pid);
         EspacioProceso e = r.espacio;
-        if (bytes > e.tamano(EspacioProceso.Segmento.PILA) - r.pilaUsada)                       // sin sumar: no desborda
+        if (bytes > e.tamano(EspacioProceso.Segmento.PILA) - r.pilaUsada)                       // comparación sin suma para evitar desbordamiento
             throw new AccesoIlegalException(pid, e.base(EspacioProceso.Segmento.PILA) - 1);
         long nuevo = r.pilaUsada + bytes;
         int necesarias = Math.toIntExact(MapaBits.bloques(nuevo, e.bloque())) - r.paginasPila;
@@ -311,18 +301,15 @@ public class GestorMemoria {
     }
 
     /**
-     * [M1][M4] Acceso del proceso a memoria. Bajo demanda, cada fallo de página (0x0E) se atiende
-     * cargando la página en un marco de su cuota y el acceso continúa; el reemplazo registra cada
-     * referencia (LRU la necesita). Con carga total, un fallo de página no se atiende aquí.
-     *
-     * <p>Las páginas del acceso se recorren una sola vez, en orden. Es lo mismo que reintentar la
-     * traducción tras cada fallo (el reintento se detiene en la primera página sin marco), pero sin
-     * volver a validar todo el acceso: si un reemplazo expulsa una página anterior del mismo acceso,
-     * el recorrido vuelve a ella, igual que lo haría el reintento.
+     * Acceso del proceso a memoria. Bajo demanda, cada fallo de página carga la página en su cuota y el
+     * acceso continúa; con carga total, el fallo se propaga.
+     * Las páginas se recorren una vez y en orden; si un reemplazo expulsa una página anterior del mismo
+     * acceso, el recorrido vuelve a ella.
+     * Requisito: M1, M4.
      */
     public Mmu.Traduccion acceder(int pid, long direccion, int bytes, boolean escritura) {
         Residente r = exigir(pid);
-        mmu.validar(pid, direccion, bytes);                          // primero protección y páginas existentes, sin tocar nada
+        mmu.validar(pid, direccion, bytes);                          // primero valida protección y existencia de páginas
         if (r.politica == null) return mmu.traducir(pid, direccion, bytes, escritura);   // carga total: el fallo se propaga
         long primera = mmu.pagina(direccion), ultima = mmu.pagina(direccion + bytes - 1);
         if (ultima - primera + 1 > r.politica.cuota())
@@ -330,19 +317,19 @@ public class GestorMemoria {
         long sinReferenciar = primera;                                // primera página del acceso aún no referenciada
         for (long p = primera; p <= ultima; ) {
             if (r.tabla.entrada(p).valida()) { p++; continue; }
-            for (long q = sinReferenciar; q < p; q++) r.politica.referenciar(q);   // prefijo residente: LRU no debe expulsarlo
-            sinReferenciar = Math.max(sinReferenciar, p + 1);       // cada página del prefijo se referencia una sola vez
+            for (long q = sinReferenciar; q < p; q++) r.politica.referenciar(q);   // el prefijo residente se referencia para que LRU no lo expulse
+            sinReferenciar = Math.max(sinReferenciar, p + 1);       // cada página se referencia una sola vez
             long victima = atenderFallo(r, p);
-            p = victima >= primera && victima < p ? victima : p + 1;  // salió una página anterior del acceso: se vuelve a ella
+            p = victima >= primera && victima < p ? victima : p + 1;  // si salió una página anterior del acceso, se vuelve a ella
         }
-        Mmu.Traduccion t = mmu.traducir(pid, direccion, bytes, escritura);   // ya no hay fallos: traduce y marca R y M
+        Mmu.Traduccion t = mmu.traducir(pid, direccion, bytes, escritura);   // sin fallos pendientes: traduce y marca R y M
         for (long p = primera; p <= ultima; p++) r.politica.referenciar(p);
         return t;
     }
 
     /**
-     * [M1][M7] La página entra en un marco de la cuota; si estaba llena, la víctima local pasa a bit i.
-     * Devuelve la página expulsada, o −1 si había un marco libre.
+     * Carga la página en un marco de la cuota; si está llena, la víctima pasa a inválida. Devuelve la página
+     * expulsada o −1.
      */
     private long atenderFallo(Residente r, long pagina) {
         PoliticaFisica.Referencia ref = r.politica.referenciar(pagina);
@@ -352,13 +339,13 @@ public class GestorMemoria {
         return ref.victima();
     }
 
-    /** Carga total: pide marcos para las páginas. Bajo demanda: solo las registra en el espacio virtual (bit i). */
+    /** Carga total: asigna marcos a las páginas. Bajo demanda: solo las registra como inválidas. */
     private void ubicar(Residente r, long pagina, int paginas) {
         if (r.politica == null) { cargar(r, pagina, paginas); return; }
         for (int i = 0; i < paginas; i++) r.tabla.registrar(pagina + i);
     }
 
-    /** Pide marcos y los registra en la tabla del proceso a partir de la página indicada. */
+    /** Asigna marcos y los registra en la tabla a partir de la página indicada. */
     private void cargar(Residente r, long pagina, int paginas) {
         for (Tramo tr : asignarMarcos(paginas)) {
             r.tabla.cargarContiguo(pagina, tr.marcos(), tr.marcoInicial());
@@ -375,7 +362,7 @@ public class GestorMemoria {
         return r;
     }
 
-    /** El proceso terminó (o su admisión se deshizo): sus marcos vuelven al mapa de bits y se olvida su crecimiento. */
+    /** Libera los marcos del proceso y descarta su crecimiento guardado. */
     public void liberar(int pid) {
         Residente r = residentes.remove(pid);
         if (r == null) throw new EventoInvalidoException("P" + pid + " no tiene memoria asignada");
@@ -385,8 +372,8 @@ public class GestorMemoria {
     }
 
     /**
-     * [P5][M2] Swap-out: libera los marcos como {@link #liberar(int)}, pero guarda cuánto habían
-     * crecido el heap y la pila para restaurarlos al reanudar con {@link #asignar(int, EspacioProceso)}.
+     * Swap-out: libera los marcos y guarda el crecimiento del heap y la pila para restaurarlo al reanudar.
+     * Requisito: P5, M2.
      */
     public void suspender(int pid) {
         Residente r = exigir(pid);
@@ -401,10 +388,7 @@ public class GestorMemoria {
     public int paginasHeap(int pid) { return exigir(pid).paginasHeap; }
     public int paginasPila(int pid) { return exigir(pid).paginasPila; }
 
-    /**
-     * [I5] Fragmentación interna de los procesos residentes, según lo que ocupa cada uno ahora:
-     * texto y datos por su tamaño; heap y pila por sus páginas cargadas menos los bytes usados.
-     */
+    /** Fragmentación interna de los procesos residentes según su ocupación actual. Requisito: I5. */
     public long desperdicioInterno() {
         long total = 0;
         for (Residente r : residentes.values()) {
@@ -416,7 +400,7 @@ public class GestorMemoria {
         return total;
     }
 
-    /** [I6] Foto del estado de la memoria en el instante t. */
+    /** Estado de la memoria en el instante t. Requisito: I6. */
     public Muestra muestra(int t) {
         List<MapaBits.Hueco> huecos = mapa.huecos();                  // una sola pasada por el mapa de bits
         int libres = huecos.stream().mapToInt(MapaBits.Hueco::tamano).sum();
@@ -429,9 +413,9 @@ public class GestorMemoria {
     public EstrategiaAsignacion estrategia() { return estrategia; }
     public long comparaciones() { return comparaciones; }
     public Reemplazo reemplazo() { return reemplazo; }
-    /** [M1] Fallos de página atendidos en toda la simulación. */
+    /** Fallos de página atendidos en la simulación. */
     public int fallosPagina() { return fallosPagina; }
-    /** [M3][P16] Marcos ocupados, en bloques contiguos por proceso y en orden de marco. */
+    /** Marcos ocupados, agrupados en bloques contiguos por proceso. */
     public List<BloqueMarcos> ocupacion() {
         List<BloqueMarcos> bloques = new ArrayList<>();
         for (Map.Entry<Integer, Residente> e : residentes.entrySet())
@@ -447,7 +431,7 @@ public class GestorMemoria {
         return List.copyOf(unidos);
     }
 
-    /** [M4][P16] Tabla de páginas del proceso residente, comprimida en tramos (sin cruzar de un segmento a otro). */
+    /** Tabla de páginas del proceso, comprimida en tramos que no cruzan segmentos. */
     public List<TramoPaginas> tablaComprimida(int pid) {
         Residente res = exigir(pid);
         List<TramoPaginas> r = new ArrayList<>();
@@ -473,7 +457,7 @@ public class GestorMemoria {
         return List.copyOf(r);
     }
 
-    /** [M3] Base y límite de cada segmento del proceso residente. */
+    /** Base y límite de cada segmento del proceso. */
     public List<LimitesSegmento> segmentos(int pid) {
         EspacioProceso e = exigir(pid).espacio;
         List<LimitesSegmento> r = new ArrayList<>();
@@ -481,13 +465,13 @@ public class GestorMemoria {
         return List.copyOf(r);
     }
 
-    /** [M7] Página que saldría con el próximo fallo del proceso, o −1 (carga total o marcos libres en la cuota). */
+    /** Página que saldría con el próximo fallo del proceso, o −1. */
     public long proximaVictima(int pid) {
         Residente r = exigir(pid);
         return r.politica == null ? -1 : r.politica.proximaVictima();
     }
 
-    /** [M7] Marcos de la cuota del proceso con la página que tiene cada uno (null: libre). */
+    /** Página contenida en cada marco de la cuota (null: libre). */
     public List<Long> marcosDe(int pid) {
         Residente r = exigir(pid);
         if (r.politica == null) throw new EventoInvalidoException("Sin paginación bajo demanda no hay cuota por proceso");

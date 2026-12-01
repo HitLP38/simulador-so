@@ -9,22 +9,17 @@ import pe.uni.so.interrupciones.TipoInterrupcion;
 import pe.uni.so.procesos.CodigoError;
 
 /**
- * [I1][I2][P2] Tabla de vectores de interrupción (IVT) del simulador, lista para mostrar: vector,
- * clase, línea IRQ y prioridad en el PIC (las de hardware), dispositivo que la levanta y rutina
- * de servicio que la atiende. Es fija: la define {@link TipoInterrupcion}.
+ * Tabla de vectores de interrupción (IVT) para mostrar: vector, clase, línea IRQ, prioridad, dispositivo y
+ * rutina de servicio. Se deriva de {@link TipoInterrupcion}.
+ * Requisito: I1, I2, P2.
  */
 public final class TablaVectores {
 
     /**
-     * Una fila de la IVT.
-     *
-     * @param irq       línea del PIC 8259, o −1 si es síncrona (excepción o llamada al sistema)
-     * @param prioridad 1 = la más alta entre las de hardware (menor IRQ); 0 si es síncrona (se atiende al instante)
-     * @param generada  ¿la simulación la produce? Los fines de E/S pasan por el PIC; el TIMER se registra en cada
-     *                  fin de quantum (el kernel lo resuelve sin IRQ); la int 0x80 en cada pedido de E/S (momento a,
-     *                  la cuenta la CPU); las excepciones 0x00, 0x06 y 0x0D, en cada proceso que el módulo de errores aborta
-     *                  (P9); el fallo de página bajo demanda, cuando la DMA de una E/S (E7) o un acceso manual toca una
-     *                  página sin marco
+     * Fila de la IVT.
+     * @param irq línea del PIC 8259, o −1 si es síncrona
+     * @param prioridad 1 es la más alta entre las de hardware; 0 si es síncrona
+     * @param generada indica si la simulación produce esta interrupción
      */
     public record Fila(TipoInterrupcion tipo, int vector, TipoInterrupcion.Clase clase, int irq, int prioridad,
                        Dispositivo dispositivo, String rutina, boolean generada) {
@@ -62,8 +57,8 @@ public final class TablaVectores {
     }
 
     /**
-     * Fines de E/S (dispositivo), TIMER (fin de quantum), int 0x80 (pedido de E/S), las excepciones del módulo de
-     * errores (E01–E03) y el fallo de página (bajo demanda, por la DMA de la E/S): las que produce la simulación.
+     * Indica si la simulación produce la interrupción: fines de E/S, TIMER, 0x80, excepciones del módulo de
+     * errores y fallo de página.
      */
     private static boolean generada(TipoInterrupcion t, Dispositivo d) {
         if (d != null || t == TipoInterrupcion.TIMER || t == TipoInterrupcion.LLAMADA_SISTEMA || t == TipoInterrupcion.FALLO_PAGINA) return true;
@@ -71,7 +66,7 @@ public final class TablaVectores {
         return false;
     }
 
-    /** Qué hace la rutina de servicio de cada vector en este simulador. */
+    /** Acción de la rutina de servicio de cada vector. */
     static String rutina(TipoInterrupcion t) {
         return switch (t) {
             case DIVISION_CERO -> "Aborta el proceso (error de división entre cero)";

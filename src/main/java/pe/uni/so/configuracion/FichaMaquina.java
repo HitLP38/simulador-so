@@ -10,15 +10,15 @@ import pe.uni.so.procesos.CreadorProcesos;
 import pe.uni.so.procesos.Pcb;
 
 /**
- * [G5] Ficha de una máquina para la interfaz (panel de detalles del gestor y ventana de la
- * máquina): filas etiqueta–valor y una corrida de prueba con el lote oficial. No depende de
- * JavaFX, así se prueba igual que el motor.
+ * Ficha de una máquina para la interfaz: filas etiqueta–valor y una corrida de prueba con el lote oficial. No
+ * depende de JavaFX.
+ * Requisito: G5.
  */
 public final class FichaMaquina {
 
     private FichaMaquina() {}
 
-    /** Una fila de la ficha, agrupada por sección (Memoria, CPU, …). */
+    /** Fila de la ficha, agrupada por sección. */
     public record Fila(String seccion, String etiqueta, String valor) {}
 
     public static List<Fila> filas(Configuracion c) {
@@ -49,18 +49,17 @@ public final class FichaMaquina {
     }
 
     /**
-     * Resultado de correr el lote oficial completo en la máquina.
-     *
-     * @param ok          true si la corrida terminó
-     * @param mensaje     resumen para mostrar (o el motivo del fallo)
-     * @param ticks       instante final
-     * @param terminados  procesos terminados
-     * @param desalojos   expropiaciones
-     * @param gantt       diagrama de Gantt en texto (pid por tick)
+     * Resultado de correr el lote oficial en la máquina.
+     * @param ok indica si la corrida terminó
+     * @param mensaje resumen o motivo del fallo
+     * @param ticks instante final
+     * @param terminados procesos terminados
+     * @param desalojos expropiaciones
+     * @param gantt diagrama de Gantt en texto
      */
     public record Prueba(boolean ok, String mensaje, int ticks, int terminados, int desalojos, String gantt) {}
 
-    /** Corre el lote oficial de 20 procesos hasta el final (la vista completa llega con el espacio de trabajo). */
+    /** Corre el lote oficial de 20 procesos hasta el final. */
     public static Prueba probarLoteOficial(Configuracion c) {
         List<Pcb> lote = CreadorProcesos.loteOficial(c.pagina().bytes);
         try {
